@@ -1,0 +1,17 @@
+sequenceDiagram
+actor U as User
+participant G as MainFrame
+participant I as CsvImporter
+participant D as DataStore
+U->>G: File > Import registrations
+G->>U: file chooser
+U->>G: selects CSV
+G->>I: readRegistrations(path)
+alt file valid
+I-->>G: List of Course
+G->>D: replaceCourses(list)
+G-->>U: "Imported" (+ warning if students not in student list)
+else file invalid (empty, duplicate, malformed line)
+I-->>G: ImportException(line number, reason)
+G-->>U: error dialog, data unchanged
+end

@@ -1,0 +1,3 @@
+\subsection{Importing files}
+\begin{figure}[H]\centering\includegraphics[width=0.8\textwidth]{figures/import_seq.png}\caption{Importing a registration file.}\end{figure}
+The same flow is used for classrooms and the student list. A file is accepted only completely: if any line is malformed (missing or non-numeric capacity, duplicate classroom, empty or duplicate student in a course, empty file) the importer throws an exception with the line number and reason, the window shows it and the data in memory stays unchanged. Byte order marks, Windows line endings, title lines and both \texttt{;} and \texttt{,} separators are handled. After a registration or student-list import, students that are registered but not in the student list are reported as a warning.
