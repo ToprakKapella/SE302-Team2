@@ -1,0 +1,25 @@
+classDiagram
+class Classroom { -String name; -int capacity; +getName(); +getCapacity() }
+class Course { -String code; -Set~String~ students; +addStudent(id); +removeStudent(id); +size() }
+class ExamPeriod { -int days; -int slotsPerDay; +totalSlots() }
+class ExamAssignment { -String courseCode; -int day; -int slot; -String classroom }
+class Schedule { +assign(a); +get(courseCode); +getAssignments() }
+class DataStore { +addClassroom(); +addCourse(); +unknownStudents(); +registeredStudents() }
+class ExamScheduler { +generate(courses, rooms, period, goal, limit) Result }
+class ConstraintChecker { +check(schedule, courses, rooms) List~String~ }
+class CsvImporter { +readClassrooms(); +readRegistrations(); +readStudentList() }
+class ScheduleViews { +forClassroom(); +forStudent(); +forCourses(); +forDay() }
+class MainFrame
+DataStore "1" o-- "*" Classroom
+DataStore "1" o-- "*" Course
+Schedule "1" *-- "*" ExamAssignment
+Schedule --> ExamPeriod
+ExamScheduler ..> Schedule : creates
+ExamScheduler ..> ConstraintChecker
+CsvImporter ..> Course
+CsvImporter ..> Classroom
+ScheduleViews ..> Schedule
+MainFrame --> DataStore
+MainFrame ..> ExamScheduler
+MainFrame ..> CsvImporter
+MainFrame ..> ScheduleViews

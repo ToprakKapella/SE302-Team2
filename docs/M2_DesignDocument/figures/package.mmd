@@ -1,0 +1,10 @@
+flowchart TB
+gui["gui: MainFrame (JavaFX windows, menus, help)"] --> io["io: CsvImporter, ImportException"]
+gui --> scheduler["scheduler: ExamScheduler"]
+gui --> views["views: ScheduleViews"]
+gui --> model
+io --> model["model: Classroom, Course, ExamPeriod, ExamAssignment, Schedule, DataStore"]
+scheduler --> model
+scheduler --> constraints["constraints: ConstraintChecker"]
+constraints --> model
+views --> model
