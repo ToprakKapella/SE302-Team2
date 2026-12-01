@@ -1,0 +1,19 @@
+\section{Structural Design}
+\subsection{Class diagram}
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{figures/class.png}\caption{Main classes of the Exam Scheduler.}\end{figure}
+\begin{description}[leftmargin=2cm,style=nextline]
+\item[Classroom] A room with a unique name and a positive capacity. Setters validate their input.
+\item[Course] A course code and the set of registered student IDs; adding an already registered student is rejected.
+\item[ExamPeriod] The number of exam days and the number of slots per day chosen by the user.
+\item[ExamAssignment] One scheduled exam: course, day, slot and classroom (days and slots start at 1).
+\item[Schedule] The result of scheduling: one assignment per course for a given exam period.
+\item[DataStore] Holds the classrooms, courses and the optional student list in memory; supports add, rename and remove and reports registered students that are missing from the student list.
+\item[CsvImporter] Reads the three CSV file types and rejects invalid files with a line-numbered message (\texttt{ImportException}).
+\item[ExamScheduler] Generates a schedule for an exam period and an optional goal (none, spread exams evenly, fewest days) within a time limit and returns a \texttt{Result} (success, schedule, message).
+\item[ConstraintChecker] Independently checks a schedule against all mandatory constraints and lists violations; every generated schedule is verified with it.
+\item[ScheduleViews] Builds the table rows of the four views (classroom, student, course, day).
+\item[MainFrame] The JavaFX main window; connects the user interface with the classes above.
+\end{description}
+\subsection{Package structure}
+\begin{figure}[H]\centering\includegraphics[width=0.85\textwidth]{figures/package.png}\caption{Packages under \texttt{com.team2.examscheduler} and their dependencies.}\end{figure}
+Each package has one responsibility: \texttt{model} (data classes, no dependency on other packages), \texttt{io} (CSV reading and validation), \texttt{constraints} (rule checking), \texttt{scheduler} (schedule generation), \texttt{views} (table rows for the four views) and \texttt{gui} (windows, menus and help). Dependencies only point towards \texttt{model}, so the scheduling algorithm can be tested without the user interface.
