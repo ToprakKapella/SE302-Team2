@@ -2,13 +2,28 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage[margin=2.5cm]{geometry}
-\usepackage{graphicx,float,booktabs,enumitem,hyperref}
-\newcommand{\draftnote}[1]{\par\noindent{\small\itshape [DRAFT, to be reviewed by #1 before submission: delete this line after review.]}\par}
-\title{SE302 Exam Scheduler\\Design Document (Milestone 2) -- Team 2}
-\author{Elif Eyl\"ul T\"ut\"unc\"u, Arda Baran G\"unhan, Arda Korkmaz, G\"okberk Erken, Toprak Ege G\"uldoğan}
+\usepackage{graphicx,float,booktabs,enumitem,longtable,tabularx,array,listings,xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+% Requirement box: every design element ends with the requirements it satisfies (as in the sample design document).
+\newtcolorbox{reqbox}{colback=gray!7,colframe=gray!55,boxrule=0.5pt,arc=1pt,left=5pt,right=5pt,top=3pt,bottom=3pt,breakable}
+\newcommand{\req}[2]{\begin{reqbox}\textbf{#1:} #2\end{reqbox}}
+% Pseudocode listings
+\lstdefinestyle{pseudo}{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,numbers=left,numberstyle=\tiny,
+  frame=single,framerule=0.4pt,rulecolor=\color{gray!60},xleftmargin=1.5em,breaklines=true,mathescape=true,
+  morekeywords={if,then,else,for,each,while,return,do,end,function,and,or,not,to,break,continue},keywordstyle=\bfseries}
+\lstset{style=pseudo}
+\newcommand{\code}[1]{\texttt{#1}}
+\title{SE302 Exam Scheduler\\Design Document (Milestone 2) -- Section 2, Team 2}
+\author{Elif Eyl\"ul T\"ut\"unc\"u, Arda Baran G\"unhan, Arda Korkmaz, G\"okberk Erken, Toprak Ege G\"uldo\u{g}an}
 \date{\today}
 \begin{document}
+\sloppy
 \maketitle
+\setcounter{tocdepth}{2}
 \tableofcontents
 \newpage
 \input{sections/01_intro}
@@ -16,4 +31,5 @@
 \input{sections/03_behavioral}
 \input{sections/04_ui}
 \input{sections/05_deployment}
+\input{sections/06_traceability}
 \end{document}
