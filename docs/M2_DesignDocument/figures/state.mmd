@@ -1,0 +1,10 @@
+stateDiagram-v2
+direction TB
+[*] --> NoData
+NoData --> PartialData : import classrooms or registrations
+PartialData --> DataReady : import the other file
+DataReady --> Generating : Generate
+Generating --> ScheduleReady : success and check OK
+Generating --> DataReady : no schedule, message shown
+ScheduleReady --> DataReady : data changed, schedule discarded
+ScheduleReady --> Generating : Generate again
