@@ -1,0 +1,41 @@
+\section{Requirements Traceability}
+Table~\ref{tab:frtrace} maps every functional requirement of the requirements document to the sections, classes and methods that satisfy it; Table~\ref{tab:nfrtrace} does the same for the non-functional requirements.
+
+{\small
+\begin{longtable}{@{}p{1.0cm}p{4.0cm}p{1.6cm}p{7.9cm}@{}}
+\caption{Functional requirements.}\label{tab:frtrace}\\
+\toprule\textbf{FR} & \textbf{Summary} & \textbf{Section} & \textbf{Classes and methods}\\\midrule\endfirsthead
+\toprule\textbf{FR} & \textbf{Summary} & \textbf{Section} & \textbf{Classes and methods}\\\midrule\endhead
+1 & Import classrooms & 3.1, 4 & \code{CsvImporter.readClassrooms}, \code{DataStore.replaceClassrooms}, File menu\\
+2 & Import registrations & 3.1, 4 & \code{CsvImporter.readRegistrations}, \code{DataStore.replaceCourses}\\
+3 & Import student list (optional) & 3.1 & \code{CsvImporter.readStudentList}, \code{DataStore.replaceStudentList}, \code{unknownStudents}\\
+4 & Edit classrooms & 3.1.4, 4.1 & \code{DataStore.addClassroom}, \code{renameClassroom}, \code{removeClassroom}, \code{Classroom} setters\\
+5 & Edit courses & 3.1.4, 4.1 & \code{DataStore.addCourse}, \code{renameCourse}, \code{removeCourse}\\
+6 & Edit registrations & 3.1.4, 4.1 & \code{Course.addStudent}, \code{removeStudent}\\
+7 & Re-import and re-run & 3.1.3, 3 & \code{DataStore.replace*}, \code{MainFrame.changed} (state diagram)\\
+8 & Define exam period & 3.3, 4.2 & \code{ExamPeriod}, Days and Slots spinners\\
+9 & Generate schedule & 3.2 & \code{ExamScheduler.generate}, \code{Search}, \code{MainFrame.generate} (Task)\\
+10 & View per classroom & 3.4 & \code{ScheduleViews.forClassroom}, \code{CLASSROOM\_COLUMNS}\\
+11 & View per student & 3.4 & \code{ScheduleViews.forStudent}, editable item box\\
+12 & View per course & 3.4 & \code{ScheduleViews.forCourses}\\
+13 & View per day & 3.4 & \code{ScheduleViews.forDay}\\
+14 & Inform when no schedule & 3.3 & \code{ExamScheduler.quickInfeasibility}, \code{Result.getMessage}, Table~\ref{tab:genmessages}\\
+15 & Help menu & 4, 4.2 & Help menu, help window, \code{help.html}\\
+16 & No consecutive slots & 3.2.2 & \code{Search.canPlace} rule 2; \code{ConstraintChecker.check}\\
+17 & Max.\ two exams per day & 3.2.2 & \code{canPlace} rule 3 (\code{dayCount}); \code{check} (\code{MAX\_EXAMS\_PER\_DAY})\\
+18 & No two exams in one slot & 3.2.2 & \code{canPlace} rule 1; \code{check}\\
+19 & One exam per room and slot & 3.2.2 & \code{canPlace} rule 4, \code{toSchedule}; \code{check}\\
+20 & Every course exactly once & 2.1, 3.2 & \code{Schedule.assign} (one entry per course), \code{solve}; \code{check}\\
+21 & Room capacity & 3.2.2 & \code{canPlace} rule 4, \code{toSchedule}; \code{check}\\
+22 & Valid schedule only & 3.2, 3.3 & complete backtracking, no relaxation, \code{ConstraintChecker} verification\\
+23 & Optional goals & 3.2.4 & \code{ExamScheduler.Goal} (\code{SPREAD\_EVENLY}, \code{FEWEST\_DAYS})\\
+24 & Reject invalid files & 3.1.2 & \code{ImportException}, Table~\ref{tab:importerrors}\\\bottomrule
+\end{longtable}
+}
+
+\begin{longtable}{@{}p{1.0cm}p{4.0cm}p{1.6cm}p{7.9cm}@{}}
+\caption{Non-functional requirements.}\label{tab:nfrtrace}\\
+\toprule\textbf{NFR} & \textbf{Summary} & \textbf{Section} & \textbf{Design decision}\\\midrule
+1 & Usable after reading the help & 4.2 & Built-in help window with seven parts including a quick start for the sample files; clear messages for every error and every result (Tables~\ref{tab:importerrors}, \ref{tab:edits}, \ref{tab:genmessages}); tabs ordered like the work.\\
+2 & Windows, only a JRE & 1.1, 5 & Java 17 code; installer built with \code{jpackage} that bundles a Java runtime with JavaFX, so even the JRE need not be installed; no database, no network; tested on a computer without Java.\\\bottomrule
+\end{longtable}

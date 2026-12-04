@@ -1,4 +1,16 @@
 \section{Behavioral Design}
+This section describes what the application does at run time: importing and editing data (3.1), generating a schedule (3.2), the case in which no schedule exists (3.3) and the four views (3.4). Figure~\ref{fig:state} gives the states of the application that these behaviours move between.
+
+\begin{figure}[H]\centering\includegraphics[width=0.45\textwidth]{figures/state.png}\caption{UML state diagram of the application (held in \code{MainFrame}).}\label{fig:state}\end{figure}
+
+\begin{description}[leftmargin=2.6cm,style=sameline,itemsep=1pt]
+\item[NoData] Start state; the tables are empty, \emph{Generate} shows \code{"Please load classrooms and registrations first."}.
+\item[PartialData] Only classrooms or only courses exist. Data can be edited; \emph{Generate} shows the same message.
+\item[DataReady] Classrooms and courses exist and \code{schedule == null}. The Views tab shows \code{"No schedule generated yet"}.
+\item[Generating] The search runs in a background thread (Section~3.2). The \emph{Generate} button and all data-changing controls (import menu items and the buttons of the Classrooms and Courses tabs) are disabled, so the data cannot change while it is being scheduled. They are enabled again when the run ends.
+\item[ScheduleReady] \code{schedule != null} and was verified by \code{ConstraintChecker}; the four views show it. Any import, add, edit or remove sets \code{schedule = null} (method \code{changed()}), because the schedule may no longer be valid for the changed data.
+\end{description}
+
 \input{sections/03a_import}
 \input{sections/03b_generation}
 \input{sections/03c_nosolution}

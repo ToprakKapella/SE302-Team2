@@ -1,3 +1,20 @@
 \section{User Interface Design}
+The user interface is one JavaFX window, \code{MainFrame}, titled \code{Exam Scheduler - Team 2}, with an initial size of $900\times600$ pixels. It has a menu bar and four tabs that follow the order of the work: \emph{Classrooms}, \emph{Courses}, \emph{Schedule}, \emph{Views}. The tabs cannot be closed. The menu bar has the following items:
+\begin{itemize}[itemsep=0pt]
+\item \textbf{File}
+  \begin{itemize}[itemsep=0pt]
+  \item Import classrooms\dots
+  \item Import registrations\dots
+  \item Import student list\dots
+  \item (separator)
+  \item Exit
+  \end{itemize}
+\item \textbf{Help}
+  \begin{itemize}[itemsep=0pt]
+  \item Help contents
+  \end{itemize}
+\end{itemize}
+Every import item opens a \code{FileChooser} with the filter \emph{CSV files} (\code{*.csv}, \code{*.txt}); \emph{Cancel} does nothing. \emph{Exit} closes the application (\code{Platform.exit()}); the data is not saved, because the files remain the source of the data. Errors are shown in modal error dialogs (\code{Alert}, type \code{ERROR}) with the messages of Tables~\ref{tab:importerrors} and~\ref{tab:edits}; information about the last action is shown in the status area of the Schedule tab. The screen drawings below are wireframes of the planned layout; the exact look may change during implementation.
+
 \input{sections/04a_data_screens}
 \input{sections/04b_schedule_screens}

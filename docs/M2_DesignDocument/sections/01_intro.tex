@@ -1,13 +1,32 @@
 \section{Introduction}
-This document describes the design of the Exam Scheduler, a desktop application that reads classroom capacities and course registrations from CSV files and generates an exam schedule that satisfies the mandatory constraints of the requirements document (Milestone 1): no student has two exams in the same or in consecutive slots of a day, no student has more than two exams per day, one exam per classroom per slot, classroom capacity is at least the number of registered students, and every course is scheduled exactly once.
+This document describes the design of the \emph{Exam Scheduler}, a standalone desktop application for the student affairs office. The application reads the classrooms with their capacities and the course registrations from CSV files, lets the user correct this data, and generates an exam schedule that assigns every course to one day, one slot and one classroom of a user-defined exam period. The schedule always satisfies the mandatory constraints of the requirements document (Milestone~1): no student has two exams in the same slot or in consecutive slots of a day, no student has more than two exams per day, a classroom hosts at most one exam per slot, the classroom of an exam has enough seats, and every course is scheduled exactly once. The schedule can then be viewed per classroom, per student, per course and per day.
 
-Section~2 gives the structural design (classes and packages), Section~3 the behavioral design (import, schedule generation, the no-solution case and the four views), Section~4 the user interface and Section~5 the build and deployment of the application. The application is written in Java with a JavaFX user interface; the installer bundles a Java runtime that includes JavaFX, so that the user does not have to install any software. The classes and packages in this document are the basis of the implementation in Milestone~3.
+The aim of this document is that another team can implement the application from it alone. Therefore every class is given with its fields and method signatures (Section~2), every file format and error message is specified (Section~3.1), the scheduling algorithm is given as pseudocode with its tie-breaking rules (Sections~3.2 and~3.3), and every screen is described control by control (Section~4). Section~5 describes how the application is built and installed, and Section~6 maps every requirement to the design elements that satisfy it.
+
+\subsection{Platform and technology}
+The application targets Windows desktops and its user interface is in English. It is implemented in Java (language level 17) with a JavaFX user interface. It uses no database and no network connection: all data is read from files that the user selects and is kept in memory while the application runs. Because JavaFX is not part of a standard Java Runtime Environment, the installer contains its own Java runtime with JavaFX (Section~5), so the user does not have to install any software.
+
+\req{Non-functional Requirement 2}{The system shall be able to run on a Windows system, and it shall require only a Java Runtime Environment (JRE) to be installed.}
+
+\subsection{Terms used in this document}
+\begin{description}[leftmargin=2.6cm,style=sameline,itemsep=1pt]
+\item[Exam period] The number of exam days $D$ and the number of slots per day $S$ chosen by the user. Days are numbered $1..D$ and slots $1..S$.
+\item[Slot] A fixed time interval of a day in which exams are held. Slots $s$ and $s+1$ of the same day are \emph{consecutive}; the last slot of a day and the first slot of the next day are not.
+\item[Position] A pair (day, slot). There are $D\cdot S$ positions. Internally position $p$ ($0..DS-1$) stands for day $\lfloor p/S\rfloor+1$ and slot $(p \bmod S)+1$.
+\item[Course size] The number of students registered to a course.
+\item[Conflict] Two courses \emph{conflict} when at least one student is registered to both.
+\item[Valid schedule] A schedule that satisfies Functional Requirements 16--21.
+\end{description}
+
+\subsection{Architecture overview}
+The application consists of six packages under \code{com.team2.examscheduler} (Figure~\ref{fig:package} in Section~2.4). The packages \code{model}, \code{io}, \code{scheduler}, \code{constraints} and \code{views} contain no user interface code and can be used and tested from the command line; \code{gui} contains the JavaFX window and is the only package that depends on JavaFX. The data flows in one direction: files are read by \code{io} into the \code{model} objects held by \code{DataStore}, \code{scheduler} turns them into a \code{Schedule}, \code{constraints} verifies it, and \code{views} turns it into table rows that \code{gui} shows.
 
 \subsection{Changes since the requirements document}
-The design follows the requirements document of Milestone~1 with the following changes:
+The design follows the requirements document of Milestone~1 (FR1--FR24, NFR1--NFR2) with the following clarifications:
 \begin{itemize}
-\item \textbf{Unknown students (Functional Requirement 24).} A registered student who is missing from the student list no longer causes the import to be rejected; the user is shown a warning instead. The student list is optional (Functional Requirement 3), so a missing entry may be an incomplete list rather than an error, and rejecting the file would block the user. All other invalid files (for example a missing capacity or a duplicated course) are still rejected with a clear message.
-\item \textbf{Optional goals (Functional Requirement 23).} Two of the listed goals are offered: spreading the exams evenly over the exam period and finishing in the fewest days. The customer stated that optimization is not required, so the priority is a valid schedule; the other goals may be added later.
-\item \textbf{Search time limit (Functional Requirement 14).} The search for a schedule stops after 20 seconds so that the user always gets an answer in reasonable time. Periods that are certainly impossible are detected before the search and the reason is shown; if the time limit is reached, the user is told that no schedule was found in time and is advised to add days or slots.
-\item \textbf{Required software (Non-functional Requirement 2).} JavaFX is not part of a standard Java Runtime Environment, so the installer bundles a Java runtime with JavaFX. The user therefore does not need to install Java either, which exceeds the original requirement.
+\item \textbf{Unknown students (Functional Requirement 24).} A registered student who is missing from the optional student list does not cause the import to be rejected; the user is shown a warning instead. The student list is optional (Functional Requirement 3), so a missing entry may be an incomplete list rather than an error. All other invalid files (for example a missing capacity or a duplicated course) are rejected with a clear message (Table~\ref{tab:importerrors}).
+\item \textbf{Optional goals (Functional Requirement 23).} Two of the listed goals are offered: spreading the exams evenly over the exam days and finishing in the fewest days. The customer stated that optimization is not required, so the priority is a valid schedule.
+\item \textbf{Search time limit (Functional Requirements 14 and 22).} The search stops after 20 seconds, so that the user always gets an answer. Periods that are certainly impossible are detected before the search and the reason is shown; if the limit is reached, the user is told that no schedule was found in time (Section~3.3).
+\item \textbf{Required software (Non-functional Requirement 2).} The installer bundles a Java runtime with JavaFX, so the user does not need to install Java either, which exceeds the original requirement.
 \end{itemize}
+Each design element in this document ends with the text of the requirements it satisfies, shown in a grey box.
