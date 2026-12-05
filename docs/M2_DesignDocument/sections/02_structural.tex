@@ -1,0 +1,142 @@
+\section{Structural Design}
+The application keeps all data in a small set of model classes (Section~2.1) and implements the functionality in five service classes that use them (Section~2.2). Section~2.3 gives an example of the objects and Section~2.4 shows how the classes are grouped into packages. The notation is standard UML: \code{-} private, \code{+} public, \code{\textasciitilde} package-private, underlined members are static, a filled diamond is composition, a plain arrow is an association and a dashed arrow is a dependency.
+
+\subsection{Model classes}
+Figure~\ref{fig:classmodel} shows the model classes. They hold data only, contain no user interface code and do not depend on any other package.
+
+\begin{sidewaysfigure}
+\centering\includegraphics[width=\textheight]{figures/class.png}
+\caption{UML class diagram of the model classes (package \code{model}).}\label{fig:classmodel}
+\end{sidewaysfigure}
+
+The classes are designed around one fact of the domain: an exam conflict is decided by the \emph{students} two courses share, so every \code{Course} keeps the set of the IDs of its registered students. A student is identified only by an ID string (for example \code{Std\_ID\_170}); no separate \code{Student} class is needed, because the requirements do not store any other attribute of a student. Classrooms and courses are identified by their name and code, which are therefore unique inside \code{DataStore}. An \code{ExamAssignment} refers to its course and classroom by these keys and not by object references, so a \code{Schedule} remains a simple value object that can be checked and displayed on its own.
+
+\subsubsection*{Class \code{Classroom}}
+A room with a unique name and a positive seat capacity.
+
+\begin{tabularx}{\textwidth}{@{}>{\ttfamily\small}p{6.1cm}X@{}}
+\toprule
+\normalfont\textbf{Member} & \textbf{Specification}\\\midrule
+-String name & Trimmed, never empty.\\
+-int capacity & Number of seats, $\geq 1$.\\
++Classroom(String name, int capacity) & Calls \code{setName} and \code{setCapacity}.\\
++String getName()\newline +int getCapacity() & Return the fields.\\
++void setName(String name) & \emph{Pre:} \code{name} is not null and not blank, otherwise \code{IllegalArgumentException("Classroom name must not be empty.")}. \emph{Post:} \code{name} = trimmed argument.\\
++void setCapacity(int capacity) & \emph{Pre:} \code{capacity > 0}, otherwise \code{IllegalArgumentException("Capacity of a classroom must be positive.")}.\\
++String toString() & \code{"Classroom\_01 (40)"}.\\\bottomrule
+\end{tabularx}
+
+\subsubsection*{Class \code{Course}}
+A course code and the set of registered student IDs. The set keeps the insertion order (\code{LinkedHashSet}) so that the order of the input file is preserved.
+
+\begin{tabularx}{\textwidth}{@{}>{\ttfamily\small}p{6.1cm}X@{}}
+\toprule
+\normalfont\textbf{Member} & \textbf{Specification}\\\midrule
+-String code & Trimmed, never empty.\\
+-Set<String> students & Registered student IDs, no duplicates, may be empty only while the user edits a newly added course.\\
++Course(String code) & Calls \code{setCode}; the student set is empty.\\
++void setCode(String code) & \emph{Pre:} not null and not blank, otherwise \code{IllegalArgumentException("Course code must not be empty.")}.\\
++boolean addStudent(String id) & \emph{Pre:} \code{id} not blank, otherwise \code{IllegalArgumentException("Student ID must not be empty.")}. Adds the trimmed ID. \emph{Returns} \code{false} (and changes nothing) when the student is already registered.\\
++boolean removeStudent(String id) & Removes the ID; \code{false} if it was not registered.\\
++Set<String> getStudents() & Unmodifiable view of the set.\\
++int size() & Course size = number of registered students.\\\bottomrule
+\end{tabularx}
+
+\subsubsection*{Class \code{ExamPeriod}}
+Immutable. The number of days $D$ and slots per day $S$ (Functional Requirement~8).
+
+\begin{tabularx}{\textwidth}{@{}>{\ttfamily\small}p{6.1cm}X@{}}
+\toprule
+\normalfont\textbf{Member} & \textbf{Specification}\\\midrule
++ExamPeriod(int days, int slotsPerDay) & \emph{Pre:} \code{days $\geq$ 1} and \code{slotsPerDay $\geq$ 1}, otherwise \code{IllegalArgumentException} (\code{"The exam period must have at least one day."} / \code{"A day must have at least one slot."}).\\
++int getDays()\newline +int getSlotsPerDay() & Return $D$ and $S$.\\
++int totalSlots() & $D\cdot S$, the number of positions.\\
++String toString() & \code{"10 days x 4 slots"} (used in messages).\\\bottomrule
+\end{tabularx}
+
+\subsubsection*{Class \code{ExamAssignment}}
+Immutable. The exam of one course: \code{courseCode}, \code{day} ($1..D$), \code{slot} ($1..S$) and \code{classroom} (the classroom name). The constructor does not validate; validity is the responsibility of \code{ExamScheduler} and is verified by \code{ConstraintChecker}. \code{toString()} returns \code{"CourseCode\_01: day 1, slot 1, Classroom\_01"}.
+
+\subsubsection*{Class \code{Schedule}}
+The result of scheduling: the exam period and at most one \code{ExamAssignment} per course.
+
+\begin{tabularx}{\textwidth}{@{}>{\ttfamily\small}p{6.1cm}X@{}}
+\toprule
+\normalfont\textbf{Member} & \textbf{Specification}\\\midrule
+-ExamPeriod period & The period the schedule was made for.\\
+-Map<String,ExamAssignment> byCourse & Key: course code. Insertion order is kept (\code{LinkedHashMap}).\\
++void assign(ExamAssignment a) & Stores \code{a} under its course code; an earlier assignment of the same course is replaced, so a course can never appear twice (Functional Requirement~20).\\
++ExamAssignment get(String code) & The assignment of the course, or \code{null}.\\
++List<ExamAssignment> getAssignments() & Unmodifiable copy in insertion order.\\
++int size()\newline +ExamPeriod getPeriod() & Number of assignments / the period.\\\bottomrule
+\end{tabularx}
+
+\subsubsection*{Class \code{DataStore}}
+All data of the running application. Exactly one instance exists; it is owned by \code{MainFrame}. Classrooms and courses are kept in \code{LinkedHashMap}s keyed by name and code, which gives constant-time lookup and keeps the order of the imported file for display.
+
+\begin{tabularx}{\textwidth}{@{}>{\ttfamily\small}p{6.1cm}X@{}}
+\toprule
+\normalfont\textbf{Member} & \textbf{Specification}\\\midrule
++void replaceClassrooms(\allowbreak List<Classroom> list) & Removes all classrooms and inserts the list (re-import, Functional Requirement~7).\\
++void addClassroom(Classroom c) & \emph{Pre:} no classroom with the same name, otherwise \code{IllegalArgumentException("Classroom X already exists.")}.\\
++void renameClassroom(String oldName, String newName, int capacity) & Replaces the classroom \code{oldName} by a new \code{Classroom(newName, capacity)} at the same position. Throws \code{IllegalArgumentException} if \code{oldName} is unknown, if \code{newName} is used by another classroom, or if name or capacity are invalid (see \code{Classroom}). Nothing changes when an exception is thrown.\\
++boolean removeClassroom(String name) & \code{false} if unknown.\\
++List<Classroom> getClassrooms() & New list in display order.\\
++void replaceCourses(\allowbreak List<Course> list) & As \code{replaceClassrooms}.\\
++void addCourse(Course c) & \emph{Pre:} code not used, otherwise \code{"Course X already exists."}.\\
++void renameCourse(String oldCode, String newCode) & Changes the code, keeps the registrations and the position; same checks as \code{renameClassroom}.\\
++boolean removeCourse(String code) & Removes the course and its registrations.\\
++Course getCourse(String code) & The course or \code{null}.\\
++List<Course> getCourses() & New list in display order.\\
++void replaceStudentList(\allowbreak Set<String> ids) & Stores the optional list of all students (Functional Requirement~3).\\
++boolean hasStudentList() & \code{true} after a non-empty student list was imported.\\
++Set<String> registeredStudents() & IDs registered to at least one course (used by the student view).\\
++List<String> unknownStudents() & If a student list exists: every registration whose student is not in it, as \code{"Std\_ID\_300 (course CourseCode\_05)"}; otherwise an empty list.\\\bottomrule
+\end{tabularx}
+
+\req{Functional Requirement 20}{The system shall schedule every course exactly once, to one day, one slot and one classroom.}
+
+\subsection{Service classes}
+Figure~\ref{fig:classservices} shows the classes that implement the functionality. \code{CsvImporter}, \code{ConstraintChecker} and \code{ScheduleViews} are utility classes: they have a private constructor and only static methods, and they keep no state between calls. \code{ExamScheduler} is instantiated for every run, so that a run has no influence on the next one.
+
+\begin{figure}[H]
+\centering\includegraphics[width=\textwidth]{figures/class_services.png}
+\caption{UML class diagram of the service classes. \code{Goal} and \code{Result} are nested in \code{ExamScheduler}; the model classes are shown in Figure~\ref{fig:classmodel}.}\label{fig:classservices}
+\end{figure}
+
+\begin{description}[leftmargin=0pt,style=nextline,itemsep=3pt]
+\item[\code{CsvImporter} (package \code{io})]
+\code{static List<Classroom> readClassrooms(Path file) throws ImportException}\\
+\code{static List<Course> readRegistrations(Path file) throws ImportException}\\
+\code{static Set<String> readStudentList(Path file) throws ImportException}\\
+Each method reads the whole file (UTF-8) and returns the complete result or throws \code{ImportException}; it never returns partial data. The formats and the exact error messages are given in Section~3.1.
+\item[\code{ImportException} (package \code{io})] A checked exception (\code{extends Exception}) whose message is shown to the user unchanged. Constructors \code{(String message)} and \code{(String message, Throwable cause)}.
+\item[\code{ExamScheduler} (package \code{scheduler})]
+\code{Result generate(List<Course> courses, List<Classroom> rooms, ExamPeriod period, Goal goal, long timeLimitMillis)}\\
+\emph{Pre:} the arguments are not null; \code{goal} may be null, which means \code{NONE}. \emph{Post:} returns a \code{Result}; it never throws for valid arguments and never modifies its arguments. If \code{isSuccess()} is true the schedule satisfies Functional Requirements 16--21. The algorithm is given in Sections~3.2 and~3.3.\\
+\code{enum Goal \{NONE, SPREAD\_EVENLY, FEWEST\_DAYS\}}, each with a label for the user interface (\code{"No optimization"}, \code{"Spread the exams evenly over the days"}, \code{"Finish the exams in the fewest days"}).\\
+\code{static final class Result}: immutable, created only by \code{ExamScheduler}; \code{isSuccess()}, \code{getSchedule()} (\code{null} on failure) and \code{getMessage()} (a sentence for the user, Table~\ref{tab:genmessages}).\\
+\code{static String quickInfeasibility(List<Course>, ExamPeriod)} (package-private, used by tests): returns the reason why no valid schedule can exist, or \code{null} (Section~3.3).
+\item[\code{ConstraintChecker} (package \code{constraints})]
+\code{static final int MAX\_EXAMS\_PER\_DAY = 2}\\
+\code{static List<String> check(Schedule s, List<Course> courses, List<Classroom> rooms)}\\
+Returns one sentence per violated rule; an empty list means that the schedule is valid. It is written independently of \code{ExamScheduler} (it uses no code of it) and checks: every course has exactly one exam and no unknown course is scheduled (FR20); day and slot are inside the period; the classroom exists and has enough seats (FR21); no classroom hosts two exams in one position (FR19); for every student no two exams in the same position (FR18), no two exams in consecutive slots of a day (FR16) and at most two exams per day (FR17).
+\item[\code{ScheduleViews} (package \code{views})] Builds the rows of the four views as \code{List<String[]>}; the column titles are the constants \code{CLASSROOM\_COLUMNS = \{"Day","Slot","Course"\}}, \code{STUDENT\_COLUMNS = \{"Day","Slot","Course","Classroom"\}}, \code{COURSE\_COLUMNS = \{"Course","Day","Slot","Classroom"\}} and \code{DAY\_COLUMNS = \{"Slot","Course","Classroom"\}}. Methods \code{forClassroom}, \code{forStudent}, \code{forCourses}, \code{forDay} and \code{toText} are specified in Section~3.4.
+\item[\code{MainFrame} (package \code{gui})] \code{extends javafx.application.Application}. Fields: the single \code{DataStore store}, the current \code{Schedule schedule} (\code{null} when no valid schedule exists for the current data) and the JavaFX controls of Section~4. \code{static void launch()} opens the window. Its behaviour is given in Sections~3 and~4.
+\item[\code{Main} (root package)] \code{static void main(String[] args)}. Without arguments it calls \code{MainFrame.launch()}. With the arguments \code{-{}-classrooms FILE -{}-registrations FILE [-{}-days N] [-{}-slots N] [-{}-goal NONE|SPREAD\_EVENLY|FEWEST\_DAYS] [-{}-limit MS]} (defaults 5 days, 4 slots, \code{NONE}, 20000~ms) it runs the import and the scheduler without a window, prints the message, the result of \code{ConstraintChecker} and the course view as text, and exits with code 0 (schedule found), 1 (no schedule) or 2 (import error). This mode is used by the automated build (Section~5).
+\end{description}
+
+\subsection{Example objects}
+After importing the sample files the objects look as follows (shortened):
+\begin{lstlisting}[numbers=none]
+r1 = Classroom("Classroom_01", 40)          ... r10 = Classroom("Classroom_10", 40)
+c1 = Course("CourseCode_01"); c1.addStudent("Std_ID_170"); ... (40 students)
+store.replaceClassrooms([r1..r10]); store.replaceCourses([c1..c20])
+period = ExamPeriod(10, 4)
+result = new ExamScheduler().generate(store.getCourses(), store.getClassrooms(), period, Goal.NONE, 20000)
+result.getSchedule().get("CourseCode_01")  ->  ExamAssignment("CourseCode_01", 1, 1, "Classroom_01")
+\end{lstlisting}
+
+\subsection{Package structure}
+\begin{figure}[H]\centering\includegraphics[width=0.9\textwidth]{figures/package.png}\caption{Packages under \code{com.team2.examscheduler} and their dependencies.}\label{fig:package}\end{figure}
+Each package has one responsibility: \code{model} (data classes, no dependencies), \code{io} (reading and validating files), \code{constraints} (independent rule checking), \code{scheduler} (schedule generation), \code{views} (table rows of the four views) and \code{gui} (window, menus, dialogs and help). All dependencies point towards \code{model}; only \code{gui} uses JavaFX. Therefore the scheduler and the importer can be tested on the command line without a display, which the automated build uses (Section~5).
