@@ -1,4 +1,27 @@
-\subsection{Period setting, schedule views and help}
-\begin{figure}[H]\centering\includegraphics[width=0.8\textwidth]{figures/schedule.png}\caption{Schedule tab: days, slots per day, optional goal and \emph{Generate}; the message area shows the result or the reason for no solution.}\end{figure}
-\begin{figure}[H]\centering\includegraphics[width=0.8\textwidth]{figures/views.png}\caption{Views tab: view type (classroom, student, course, day) and the item to show.}\end{figure}
-\emph{Help $>$ Help contents} opens the help text, which explains the file formats, the steps to generate a schedule, the views and the rules that are always enforced.
+\subsection{Schedule and Views tabs}
+\paragraph{Schedule tab.} One row of controls at the top and a status area below it.
+\begin{figure}[H]\centering\includegraphics[width=0.75\textwidth]{figures/schedule.png}\caption{Schedule tab (wireframe).}\end{figure}
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}X@{}}\toprule\textbf{Control} & \textbf{Behaviour}\\\midrule
+\emph{Days:} & Editable \code{Spinner<Integer>}, range 1--60, initial value 10. Typed values are committed when \emph{Generate} is pressed; a value outside the range is set back to the nearest limit.\\
+\emph{Slots per day:} & Editable \code{Spinner<Integer>}, range 1--20, initial value 4.\\
+\emph{Goal:} & \code{ComboBox<ExamScheduler.Goal>} showing the three labels of Section~2.2; initially \emph{No optimization}.\\
+\emph{Generate} & Starts the generation (Section~3.2). If classrooms or courses are missing it shows the error \code{"Please load classrooms and registrations first."}. While the search runs (at most 20 seconds) the button and the data-changing controls are disabled and the status area shows \code{"Generating..."}.\\
+Status area & Read-only, wrapping text area. Initially \code{"Import data, choose the exam period and press Generate."}; afterwards the result message (Table~\ref{tab:genmessages}), the import message with warnings, or \code{"Data changed - generate the schedule again."}.\\\bottomrule
+\end{tabularx}
+\req{Functional Requirement 8}{The user shall be able to define the exam period, that is, the number of days and the number of slots per day.}
+
+\paragraph{Views tab.} At the top the view type box (\emph{By classroom}, \emph{By student}, \emph{By course}, \emph{By day}) and the item box; below them a table whose columns change with the view type. Section~3.4 specifies the contents. Without a schedule the table has the single column \emph{No schedule generated yet}.
+\begin{figure}[H]\centering\includegraphics[width=0.75\textwidth]{figures/views.png}\caption{Views tab (wireframe).}\end{figure}
+
+\paragraph{Help window.} \emph{Help $>$ Help contents} opens a separate, non-modal window titled \emph{Help} ($600\times420$ pixels) with a \code{WebView} that displays the file \code{help.html}, which is packed in the application (resource \code{/help.html}), so it works without a network connection. If the resource is missing, the window shows \code{"Help file not found."}. The help text is written for a user who has never seen the application and has the following parts:
+\begin{enumerate}[itemsep=1pt]
+\item \textbf{Quick start:} the five steps for the sample files: import \code{sampleData\_AllClassroomsAndTheirCapacities.csv}, import \code{sampleData\_AllAttendanceLists.csv}, set 10 days and 4 slots, press \emph{Generate}, open the Views tab.
+\item \textbf{File formats:} the three formats of Section~3.1 with a short example of each, and the note that the course list file is not needed.
+\item \textbf{Editing data:} the buttons of the Classrooms and Courses tabs.
+\item \textbf{Generating a schedule:} days, slots, the two goals, the 20-second limit, and what to do when no schedule exists (increase days or slots).
+\item \textbf{Views:} the four views and how to find a student by typing part of the ID.
+\item \textbf{Rules that are always enforced:} the five mandatory constraints in plain words.
+\item \textbf{Common messages:} the most frequent import errors of Table~\ref{tab:importerrors} and how to correct the file.
+\end{enumerate}
+\req{Functional Requirement 15}{The user shall be able to access a help menu inside the application.}
+\req{Non-functional Requirement 1}{A user who has read only the help menu of the application shall be able to import the sample files, generate an exam schedule and open each of the four views (per classroom, per student, per course and per day) without any other assistance.}

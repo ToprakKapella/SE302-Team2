@@ -1,3 +1,46 @@
-\subsection{Views}
-\begin{figure}[H]\centering\includegraphics[width=0.7\textwidth]{figures/views_flow.png}\caption{Showing a view of the schedule.}\end{figure}
-All four views are produced by \texttt{ScheduleViews} from the same \texttt{Schedule}, with rows sorted by day and slot. The classroom view lists day, slot and course; the student view lists day, slot, course and classroom of the selected student; the course view lists every course with its day, slot and classroom; the day view lists, for each slot of the selected day, the course and classroom.
+\subsection{Views of the schedule}
+The four views are produced by \code{ScheduleViews} from the current \code{Schedule}; they do not change it. Each method returns the rows of a table as \code{List<String[]>}, and the matching constant gives the column titles. \code{MainFrame} only puts the columns and rows into a \code{TableView} (Figure~\ref{fig:viewsflow}); the columns cannot be re-sorted by the user, so the order below is always kept. Days and slots are shown as numbers starting from 1.
+
+\begin{figure}[H]\centering\includegraphics[width=0.9\textwidth]{figures/views_flow.png}\caption{UML sequence diagram: showing a view.}\label{fig:viewsflow}\end{figure}
+
+\textbf{Choosing the item.} The Views tab has a box for the view type (\emph{By classroom}, \emph{By student}, \emph{By course}, \emph{By day}) and a second box for the item. It is filled when the tab is opened, when the view type changes and after every generation, and its first item is selected:
+\begin{itemize}[itemsep=1pt]
+\item classroom view: all classroom names in the order of \code{DataStore.getClassrooms()};
+\item student view: all registered students (\code{DataStore.registeredStudents()}, 239 in the sample data), sorted alphabetically. Because the list is long, the box is \emph{editable}: typing filters the list to the IDs that contain the typed text (for example \code{121} leaves \code{Std\_ID\_121}); choosing an entry or pressing Enter shows the view. A typed ID that is not registered to any course shows an empty table and the status \code{"Student X is not registered to any course."};
+\item course view: no item, the box is empty and disabled;
+\item day view: \code{Day 1} \dots\ \code{Day D} of the schedule's period.
+\end{itemize}
+
+\subsubsection*{Classroom view (Functional Requirement 10)}
+\code{forClassroom(Schedule s, String classroom)}: the assignments whose classroom equals the given name, sorted by day, then slot, then course code. Columns \code{CLASSROOM\_COLUMNS}. Example (sample data, 10 days $\times$ 4 slots, \code{Classroom\_01}, first rows):
+
+\begin{tabular}{@{}lll@{}}\toprule Day & Slot & Course\\\midrule 1 & 1 & CourseCode\_01\\ 1 & 3 & CourseCode\_02\\ 2 & 1 & CourseCode\_03\\ \dots & & \\\bottomrule\end{tabular}
+
+A classroom without exams gives an empty table.
+\req{Functional Requirement 10}{The user shall be able to view, for each classroom, the exams that are held in that classroom.}
+
+\subsubsection*{Student view (Functional Requirement 11)}
+\code{forStudent(Schedule s, List<Course> courses, String studentId)}: for every course whose student set contains the ID, its assignment; sorted by day, slot, course code. Columns \code{STUDENT\_COLUMNS}. Example (\code{Std\_ID\_121}, who has the maximum of 8 exams):
+
+\begin{tabular}{@{}llll@{}}\toprule Day & Slot & Course & Classroom\\\midrule
+1 & 3 & CourseCode\_02 & Classroom\_01\\ 4 & 3 & CourseCode\_08 & Classroom\_01\\ 5 & 1 & CourseCode\_09 & Classroom\_01\\ 5 & 3 & CourseCode\_10 & Classroom\_01\\
+6 & 3 & CourseCode\_12 & Classroom\_01\\ 8 & 1 & CourseCode\_15 & Classroom\_01\\ 9 & 3 & CourseCode\_18 & Classroom\_01\\ 10 & 3 & CourseCode\_20 & Classroom\_01\\\bottomrule\end{tabular}
+
+The example shows the constraints: on day~5 the student has two exams, in slots 1 and 3, never in consecutive slots.
+\req{Functional Requirement 11}{The user shall be able to view, for each student, the exam schedule of that student.}
+
+\subsubsection*{Course view (Functional Requirement 12)}
+\code{forCourses(Schedule s)}: one row per course, sorted by course code. Columns \code{COURSE\_COLUMNS}.
+
+\begin{tabular}{@{}llll@{}}\toprule Course & Day & Slot & Classroom\\\midrule CourseCode\_01 & 1 & 1 & Classroom\_01\\ CourseCode\_02 & 1 & 3 & Classroom\_01\\ \dots & & & \\ CourseCode\_20 & 10 & 3 & Classroom\_01\\\bottomrule\end{tabular}
+\req{Functional Requirement 12}{The user shall be able to view, for each course, the day and slot of its exam and the classroom assigned to it.}
+
+\subsubsection*{Day view (Functional Requirement 13)}
+\code{forDay(Schedule s, int day)}: the assignments of the given day sorted by slot, then course code; when several exams share a slot they appear as consecutive rows with the same slot number. Columns \code{DAY\_COLUMNS}. Example (day~1):
+
+\begin{tabular}{@{}lll@{}}\toprule Slot & Course & Classroom\\\midrule 1 & CourseCode\_01 & Classroom\_01\\ 3 & CourseCode\_02 & Classroom\_01\\\bottomrule\end{tabular}
+
+Slots without exams (here 2 and 4) have no row.
+\req{Functional Requirement 13}{The user shall be able to view, for each day, the exams that are held in each slot of that day.}
+
+\textbf{Text output.} \code{toText(String[] columns, List<String[]> rows)} joins the columns and every row with \code{" | "}, one line each. It is used by the command line mode and by the tests.
