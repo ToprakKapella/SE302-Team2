@@ -1,13 +1,17 @@
-flowchart TD
-A([Open Views tab]) --> B{schedule generated?}
-B -- no --> C[Show message: no schedule generated yet]
-B -- yes --> D{view type}
-D -- classroom --> E[choose classroom: rows Day, Slot, Course]
-D -- student --> F[choose student ID: rows Day, Slot, Course, Classroom]
-D -- course --> G[all courses: Course, Day, Slot, Classroom]
-D -- day --> H[choose day: every slot lists Course, Classroom]
-E --> T[ScheduleViews builds rows sorted by time] 
-F --> T
-G --> T
-H --> T
-T --> R[Table shown in window]
+sequenceDiagram
+actor U as User
+participant G as MainFrame
+participant V as ScheduleViews
+participant D as DataStore
+U->>G: opens Views tab / chooses view type
+alt schedule == null
+G-->>U: table with one column "No schedule generated yet"
+else schedule exists
+G->>D: getClassrooms() / registeredStudents() / days 1..D
+G->>G: fill item box (sorted), select first item
+U->>G: chooses or types an item
+G->>V: forClassroom / forStudent / forCourses / forDay
+V-->>G: List<String[]> rows (sorted)
+G->>G: set columns (*_COLUMNS), set rows
+G-->>U: table
+end
