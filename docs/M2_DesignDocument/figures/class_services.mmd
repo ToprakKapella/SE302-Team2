@@ -1,0 +1,64 @@
+classDiagram
+direction LR
+class MainFrame {
+  -DataStore store
+  -Schedule schedule
+  +launch()$ void
+  +start(Stage primary) void
+  -importFile(int kind) void
+  -generate() void
+  -refreshView() void
+  -changed() void
+}
+class CsvImporter {
+  <<utility>>
+  +readClassrooms(Path file)$ List~Classroom~
+  +readRegistrations(Path file)$ List~Course~
+  +readStudentList(Path file)$ Set~String~
+}
+class ImportException {
+  +ImportException(String message)
+}
+class ExamScheduler {
+  +generate(courses, rooms, period, Goal goal, long timeLimitMillis) Result
+  ~quickInfeasibility(courses, period)$ String
+}
+class Goal {
+  <<enumeration>>
+  NONE
+  SPREAD_EVENLY
+  FEWEST_DAYS
+}
+class Result {
+  -boolean success
+  -Schedule schedule
+  -String message
+  +isSuccess() boolean
+  +getSchedule() Schedule
+  +getMessage() String
+}
+class ConstraintChecker {
+  <<utility>>
+  +int MAX_EXAMS_PER_DAY$
+  +check(Schedule s, courses, rooms)$ List~String~
+}
+class ScheduleViews {
+  <<utility>>
+  +String[] CLASSROOM_COLUMNS$
+  +String[] STUDENT_COLUMNS$
+  +String[] COURSE_COLUMNS$
+  +String[] DAY_COLUMNS$
+  +forClassroom(Schedule s, String classroom)$ List~String[]~
+  +forStudent(Schedule s, courses, String studentId)$ List~String[]~
+  +forCourses(Schedule s)$ List~String[]~
+  +forDay(Schedule s, int day)$ List~String[]~
+  +toText(String[] columns, rows)$ String
+}
+MainFrame ..> CsvImporter : import
+MainFrame ..> ExamScheduler : generate (background Task)
+MainFrame ..> ConstraintChecker : verify
+MainFrame ..> ScheduleViews : show views
+CsvImporter ..> ImportException : throws
+ExamScheduler ..> Goal : nested
+ExamScheduler ..> Result : nested, creates
+Exception <|-- ImportException

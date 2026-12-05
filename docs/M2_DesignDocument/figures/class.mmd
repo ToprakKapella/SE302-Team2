@@ -1,25 +1,78 @@
 classDiagram
-class Classroom { -String name; -int capacity; +getName(); +getCapacity() }
-class Course { -String code; -Set~String~ students; +addStudent(id); +removeStudent(id); +size() }
-class ExamPeriod { -int days; -int slotsPerDay; +totalSlots() }
-class ExamAssignment { -String courseCode; -int day; -int slot; -String classroom }
-class Schedule { +assign(a); +get(courseCode); +getAssignments() }
-class DataStore { +addClassroom(); +addCourse(); +unknownStudents(); +registeredStudents() }
-class ExamScheduler { +generate(courses, rooms, period, goal, limit) Result }
-class ConstraintChecker { +check(schedule, courses, rooms) List~String~ }
-class CsvImporter { +readClassrooms(); +readRegistrations(); +readStudentList() }
-class ScheduleViews { +forClassroom(); +forStudent(); +forCourses(); +forDay() }
-class MainFrame
-DataStore "1" o-- "*" Classroom
-DataStore "1" o-- "*" Course
-Schedule "1" *-- "*" ExamAssignment
-Schedule --> ExamPeriod
-ExamScheduler ..> Schedule : creates
-ExamScheduler ..> ConstraintChecker
-CsvImporter ..> Course
-CsvImporter ..> Classroom
-ScheduleViews ..> Schedule
-MainFrame --> DataStore
-MainFrame ..> ExamScheduler
-MainFrame ..> CsvImporter
-MainFrame ..> ScheduleViews
+direction TB
+class DataStore {
+  -Map~String,Classroom~ classrooms
+  -Map~String,Course~ courses
+  -Set~String~ studentList
+  +replaceClassrooms(List~Classroom~ list) void
+  +addClassroom(Classroom c) void
+  +renameClassroom(String oldName, String newName, int capacity) void
+  +removeClassroom(String name) boolean
+  +getClassrooms() List~Classroom~
+  +replaceCourses(List~Course~ list) void
+  +addCourse(Course c) void
+  +renameCourse(String oldCode, String newCode) void
+  +removeCourse(String code) boolean
+  +getCourse(String code) Course
+  +getCourses() List~Course~
+  +replaceStudentList(Set~String~ ids) void
+  +getStudentList() Set~String~
+  +hasStudentList() boolean
+  +registeredStudents() Set~String~
+  +unknownStudents() List~String~
+}
+class Classroom {
+  -String name
+  -int capacity
+  +Classroom(String name, int capacity)
+  +getName() String
+  +setName(String name) void
+  +getCapacity() int
+  +setCapacity(int capacity) void
+}
+class Course {
+  -String code
+  -Set~String~ students
+  +Course(String code)
+  +getCode() String
+  +setCode(String code) void
+  +addStudent(String id) boolean
+  +removeStudent(String id) boolean
+  +getStudents() Set~String~
+  +size() int
+}
+class ExamPeriod {
+  -int days
+  -int slotsPerDay
+  +ExamPeriod(int days, int slotsPerDay)
+  +getDays() int
+  +getSlotsPerDay() int
+  +totalSlots() int
+}
+class Schedule {
+  -ExamPeriod period
+  -Map~String,ExamAssignment~ byCourse
+  +Schedule(ExamPeriod period)
+  +getPeriod() ExamPeriod
+  +assign(ExamAssignment a) void
+  +get(String courseCode) ExamAssignment
+  +getAssignments() List~ExamAssignment~
+  +size() int
+}
+class ExamAssignment {
+  -String courseCode
+  -int day
+  -int slot
+  -String classroom
+  +ExamAssignment(String courseCode, int day, int slot, String classroom)
+  +getCourseCode() String
+  +getDay() int
+  +getSlot() int
+  +getClassroom() String
+}
+DataStore "1" *-- "0..*" Classroom : classrooms
+DataStore "1" *-- "0..*" Course : courses
+Schedule "1" --> "1" ExamPeriod : period
+Schedule "1" *-- "0..*" ExamAssignment : one per course
+ExamAssignment "0..*" ..> "1" Course : courseCode
+ExamAssignment "0..*" ..> "1" Classroom : classroom name

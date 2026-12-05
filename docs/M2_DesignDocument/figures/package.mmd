@@ -1,10 +1,13 @@
 flowchart TB
-gui["gui: MainFrame (JavaFX windows, menus, help)"] --> io["io: CsvImporter, ImportException"]
-gui --> scheduler["scheduler: ExamScheduler"]
-gui --> views["views: ScheduleViews"]
+main["com.team2.examscheduler<br/>Main"] --> gui
+main --> io
+main --> scheduler
+gui["gui<br/>MainFrame (JavaFX windows, menus, help)"] --> io["io<br/>CsvImporter, ImportException"]
+gui --> scheduler["scheduler<br/>ExamScheduler (+ Goal, Result)"]
+gui --> constraints
+gui --> views["views<br/>ScheduleViews"]
 gui --> model
-io --> model["model: Classroom, Course, ExamPeriod, ExamAssignment, Schedule, DataStore"]
+io --> model["model<br/>Classroom, Course, ExamPeriod,<br/>ExamAssignment, Schedule, DataStore"]
 scheduler --> model
-scheduler --> constraints["constraints: ConstraintChecker"]
-constraints --> model
+constraints["constraints<br/>ConstraintChecker"] --> model
 views --> model
