@@ -1,0 +1,85 @@
+SE302 Exam Scheduler - Design Document (Milestone 2) - Section 2, Team 2
+Final version: 06.12.2026 (merge and consistency review, Toprak Ege Guldogan, TPS Task 8)
+
+This folder is the complete final design document:
+  SE302_DesignDocument_2_2.tex   main file
+  SE302_DesignDocument_2_2.pdf   the PDF submitted to IEULearn (32 pages)
+  sections/                      12 section files
+  figures/                       Mermaid sources (.mmd) and images (.png) of all diagrams and wireframes
+
+------------------------------------------------------------------
+1. Detailed version of all sections (01.12.2026)
+------------------------------------------------------------------
+The document was expanded from 10 to 32 pages so that another team can implement
+the application from it alone:
+- full UML class diagrams (model and service classes) and a table for every class
+  with fields, methods, pre/postconditions and exceptions (Section 2)
+- exact CSV file formats and every import and editing error message (Section 3.1)
+- UML state diagram; sequence diagrams for import, data editing and generation
+- scheduling algorithm as pseudocode with tie-breaking rules, classroom check,
+  optional goals, 20-second time limit, checks before the search and all result
+  messages (Sections 3.2 and 3.3)
+- example tables for the four views, all screens control by control, help content
+  (Sections 3.4 and 4)
+- requirement boxes after every design element and a new Section 6 with
+  traceability tables for FR1-FR24 and NFR1-NFR2
+The detailed versions of Sections 3.1-3.3 and 4.1 are added to the repository with
+this commit; the earlier short versions remain in the history.
+
+------------------------------------------------------------------
+2. Consistency review (06.12.2026)
+------------------------------------------------------------------
+The document was read by independent reviewers with the question "Could another
+team implement the application using only this document?". All of them re-coded the
+algorithm and reproduced the examples of the document exactly. The following points
+were clarified or corrected:
+
+Behaviour that was ambiguous
+- A course added by hand without students is scheduled like every other course
+  (3.1); the contradicting sentence "does not need an exam room" was removed.
+- FEWEST_DAYS: the returned schedule has the period d x S; if no d works the
+  EXHAUSTED message, on timeout the TIMEOUT message, both with P = D x S (3.2.4).
+  The generation flow diagram (generate_flow) now shows the same.
+- Title line of the classroom file: only a first line that contains a letter after
+  its separator is a title; "Classroom_01;" or "Classroom_01;-5" is rejected (3.1.1).
+- Check 1 names the student with the most exams; ties: alphabetically smallest ID
+  (Std_ID_121 in the sample data) (3.3). Clique search: equal degree -> smaller
+  course index first.
+- Where messages appear: unknown-student warning also in an information dialog;
+  "Student X is not registered to any course." as the table placeholder of the
+  Views tab; "Generation failed: ..." in the status area (3.1, 3.4, 4.2).
+
+Messages and names made consistent
+- Editing messages as shown by the user interface ("Student ID cannot be empty.",
+  "Select a course first.", "Student already registered.", "Unknown course X",
+  "Course X already exists.") (3.1.4, 2.1).
+- Check 2 message completed (it ended with "...") (3.3).
+- Traceability: classroom check refers to Section 3.2.2 (6).
+- Help: "six mandatory constraints (FR16-21)" instead of "five" (4.2).
+
+Diagrams and tables made consistent
+- Class diagram / class tables: getters, toString(), Course.getCode(),
+  DataStore.getStudentList(), ImportException(String, Throwable),
+  importFile(int kind) values (0 classrooms, 1 registrations, 2 student list).
+- Package diagram: Main also uses constraints and views.
+- State diagram: return to PartialData / NoData when data is removed.
+- All diagrams use the same (neutral, grey) style.
+
+Wireframes
+- views.png shows "By student" (the 4-column table belongs to the student view).
+- schedule.png: "Status area", labels "Days:", "Slots per day:", "Goal:", full goal
+  names; Views tab labels "View" and "Item" described in the text.
+
+Build and deployment (Section 5)
+- No Maven/Gradle: javac --release 17 with the JavaFX modules, jar; JDK 21 and
+  JavaFX 21.0.5 in the GitHub Actions workflow; CLI options --goal and --limit.
+
+------------------------------------------------------------------
+3. Design decisions to implement in Milestone 3
+------------------------------------------------------------------
+- CsvImporter: title-line rule of 3.1.1 (Elif)
+- ExamScheduler.quickInfeasibility: alphabetically smallest student for ties (Arda Baran)
+- MainFrame: information dialog for the unknown-student warning, "View"/"Item"
+  labels, editable student box with placeholder (Arda Korkmaz, Gokberk)
+- Disable Generate and data-changing controls while generating (Arda Korkmaz)
+- Rewrite help.html along the seven help parts of Section 4.2 (Elif)
