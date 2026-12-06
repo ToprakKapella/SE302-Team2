@@ -33,8 +33,9 @@ A course code and the set of registered student IDs. The set keeps the insertion
 \toprule
 \normalfont\textbf{Member} & \textbf{Specification}\\\midrule
 -String code & Trimmed, never empty.\\
--Set<String> students & Registered student IDs, no duplicates, may be empty only while the user edits a newly added course.\\
+-Set<String> students & Registered student IDs, no duplicates, may be empty for a course that was added by hand and has no students yet (such a course is still scheduled, Section~3.1).\\
 +Course(String code) & Calls \code{setCode}; the student set is empty.\\
++String getCode() & The trimmed course code.\\
 +void setCode(String code) & \emph{Pre:} not null and not blank, otherwise \code{IllegalArgumentException("Course code must not be empty.")}.\\
 +boolean addStudent(String id) & \emph{Pre:} \code{id} not blank, otherwise \code{IllegalArgumentException("Student ID must not be empty.")}. Adds the trimmed ID. \emph{Returns} \code{false} (and changes nothing) when the student is already registered.\\
 +boolean removeStudent(String id) & Removes the ID; \code{false} if it was not registered.\\
@@ -55,7 +56,7 @@ Immutable. The number of days $D$ and slots per day $S$ (Functional Requirement~
 \end{tabularx}
 
 \subsubsection*{Class \code{ExamAssignment}}
-Immutable. The exam of one course: \code{courseCode}, \code{day} ($1..D$), \code{slot} ($1..S$) and \code{classroom} (the classroom name). The constructor does not validate; validity is the responsibility of \code{ExamScheduler} and is verified by \code{ConstraintChecker}. \code{toString()} returns \code{"CourseCode\_01: day 1, slot 1, Classroom\_01"}.
+Immutable. The exam of one course: \code{courseCode}, \code{day} ($1..D$), \code{slot} ($1..S$) and \code{classroom} (the classroom name). The constructor does not validate; validity is the responsibility of \code{ExamScheduler} and is verified by \code{ConstraintChecker}. Getters \code{getCourseCode()}, \code{getDay()}, \code{getSlot()} and \code{getClassroom()} return the four values. \code{toString()} returns \code{"CourseCode\_01: day 1, slot 1, Classroom\_01"}.
 
 \subsubsection*{Class \code{Schedule}}
 The result of scheduling: the exam period and at most one \code{ExamAssignment} per course.
@@ -79,16 +80,17 @@ All data of the running application. Exactly one instance exists; it is owned by
 \normalfont\textbf{Member} & \textbf{Specification}\\\midrule
 +void replaceClassrooms(\allowbreak List<Classroom> list) & Removes all classrooms and inserts the list (re-import, Functional Requirement~7).\\
 +void addClassroom(Classroom c) & \emph{Pre:} no classroom with the same name, otherwise \code{IllegalArgumentException("Classroom X already exists.")}.\\
-+void renameClassroom(String oldName, String newName, int capacity) & Replaces the classroom \code{oldName} by a new \code{Classroom(newName, capacity)} at the same position. Throws \code{IllegalArgumentException} if \code{oldName} is unknown, if \code{newName} is used by another classroom, or if name or capacity are invalid (see \code{Classroom}). Nothing changes when an exception is thrown.\\
++void renameClassroom(String oldName, String newName, int capacity) & Replaces the classroom \code{oldName} by a new \code{Classroom(newName, capacity)} at the same position. Throws \code{IllegalArgumentException} if \code{oldName} is unknown (\code{"Unknown classroom X"}), if \code{newName} is used by another classroom (\code{"Classroom X already exists."}), or if name or capacity are invalid (see \code{Classroom}). Nothing changes when an exception is thrown.\\
 +boolean removeClassroom(String name) & \code{false} if unknown.\\
 +List<Classroom> getClassrooms() & New list in display order.\\
 +void replaceCourses(\allowbreak List<Course> list) & As \code{replaceClassrooms}.\\
 +void addCourse(Course c) & \emph{Pre:} code not used, otherwise \code{"Course X already exists."}.\\
-+void renameCourse(String oldCode, String newCode) & Changes the code, keeps the registrations and the position; same checks as \code{renameClassroom}.\\
++void renameCourse(String oldCode, String newCode) & Changes the code, keeps the registrations and the position; same checks as \code{renameClassroom} (\code{"Unknown course X"}, \code{"Course X already exists."}, \code{"Course code must not be empty."}).\\
 +boolean removeCourse(String code) & Removes the course and its registrations.\\
 +Course getCourse(String code) & The course or \code{null}.\\
 +List<Course> getCourses() & New list in display order.\\
 +void replaceStudentList(\allowbreak Set<String> ids) & Stores the optional list of all students (Functional Requirement~3).\\
++Set<String> getStudentList() & Unmodifiable view of the imported student IDs (empty if none was imported).\\
 +boolean hasStudentList() & \code{true} after a non-empty student list was imported.\\
 +Set<String> registeredStudents() & IDs registered to at least one course (used by the student view).\\
 +List<String> unknownStudents() & If a student list exists: every registration whose student is not in it, as \code{"Std\_ID\_300 (course CourseCode\_05)"}; otherwise an empty list.\\\bottomrule
@@ -122,7 +124,7 @@ Each method reads the whole file (UTF-8) and returns the complete result or thro
 \code{static List<String> check(Schedule s, List<Course> courses, List<Classroom> rooms)}\\
 Returns one sentence per violated rule; an empty list means that the schedule is valid. It is written independently of \code{ExamScheduler} (it uses no code of it) and checks: every course has exactly one exam and no unknown course is scheduled (FR20); day and slot are inside the period; the classroom exists and has enough seats (FR21); no classroom hosts two exams in one position (FR19); for every student no two exams in the same position (FR18), no two exams in consecutive slots of a day (FR16) and at most two exams per day (FR17).
 \item[\code{ScheduleViews} (package \code{views})] Builds the rows of the four views as \code{List<String[]>}; the column titles are the constants \code{CLASSROOM\_COLUMNS = \{"Day","Slot","Course"\}}, \code{STUDENT\_COLUMNS = \{"Day","Slot","Course","Classroom"\}}, \code{COURSE\_COLUMNS = \{"Course","Day","Slot","Classroom"\}} and \code{DAY\_COLUMNS = \{"Slot","Course","Classroom"\}}. Methods \code{forClassroom}, \code{forStudent}, \code{forCourses}, \code{forDay} and \code{toText} are specified in Section~3.4.
-\item[\code{MainFrame} (package \code{gui})] \code{extends javafx.application.Application}. Fields: the single \code{DataStore store}, the current \code{Schedule schedule} (\code{null} when no valid schedule exists for the current data) and the JavaFX controls of Section~4. \code{static void launch()} opens the window. Its behaviour is given in Sections~3 and~4.
+\item[\code{MainFrame} (package \code{gui})] \code{extends javafx.application.Application}. Fields: the single \code{DataStore store}, the current \code{Schedule schedule} (\code{null} when no valid schedule exists for the current data) and the JavaFX controls of Section~4. \code{static void launch()} opens the window. The private method \code{importFile(int kind)} runs one menu item of the File menu: \code{kind} 0 = classrooms, 1 = registrations, 2 = student list. Its behaviour is given in Sections~3 and~4.
 \item[\code{Main} (root package)] \code{static void main(String[] args)}. Without arguments it calls \code{MainFrame.launch()}. With the arguments \code{-{}-classrooms FILE -{}-registrations FILE [-{}-days N] [-{}-slots N] [-{}-goal NONE|SPREAD\_EVENLY|FEWEST\_DAYS] [-{}-limit MS]} (defaults 5 days, 4 slots, \code{NONE}, 20000~ms) it runs the import and the scheduler without a window, prints the message, the result of \code{ConstraintChecker} and the course view as text, and exits with code 0 (schedule found), 1 (no schedule) or 2 (import error). This mode is used by the automated build (Section~5).
 \end{description}
 

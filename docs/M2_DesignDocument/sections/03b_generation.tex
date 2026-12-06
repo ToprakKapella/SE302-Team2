@@ -1,3 +1,79 @@
 \subsection{Schedule generation}
-\begin{figure}[H]\centering\includegraphics[width=0.75\textwidth]{figures/generate_flow.png}\caption{Schedule generation.}\end{figure}
-The algorithm is a backtracking search. At each step it selects the unplaced course that has the fewest feasible positions (day, slot) left, tries those positions and assigns a classroom whose capacity is at least the course size and that is free in that slot; if no position works it backtracks. A position is feasible when no course sharing a student is in the same or an adjacent slot of that day and no student would have more than two exams that day. The search stops after 20 seconds. Before the search a quick check rules out obviously impossible periods (Section~3.3). A found schedule is verified by the independent \texttt{ConstraintChecker} before it is shown. Optional goals: \emph{fewest days} tries 1, 2, \dots days and keeps the first period that works; \emph{spread evenly} balances exams over the available days.
+Generating a schedule is a constraint satisfaction problem: every course needs a position (day, slot) and a classroom such that Functional Requirements 16--21 hold. The customer needs a valid schedule, not the best one (Functional Requirement~22), so \code{ExamScheduler} uses a complete backtracking search with a strong ordering heuristic. It finds a schedule if one exists (given enough time) and proves that none exists when the search is exhausted. Figure~\ref{fig:genflow} gives the overall flow; the details follow.
+
+\begin{figure}[H]\centering\includegraphics[width=0.55\textwidth]{figures/generate_flow.png}\caption{UML activity diagram of \code{ExamScheduler.generate}.}\label{fig:genflow}\end{figure}
+
+\subsubsection{Data prepared for the search}
+\code{generate} first rejects trivial cases and then creates a private helper object \code{Search} for one fixed exam period. \code{Search} converts the model objects into arrays so that the inner loop is fast:
+\begin{itemize}[itemsep=1pt]
+\item Courses get the indices $0..n-1$ in the order of \code{DataStore.getCourses()} (the order of the file). \code{sizes[i]} is the size of course $i$.
+\item Students get the indices $0..m-1$ in the order of first appearance; \code{studentsOf[i]} lists the students of course $i$.
+\item \textbf{Conflict graph.} The nodes are the courses; there is an edge between courses $i$ and $j$ if they share at least one student. It is built by listing, for every student, the courses of that student and connecting all of them pairwise. \code{neighbors[i]} is the list of courses adjacent to $i$. In the sample data every pair of the 20 courses shares a student, so the graph is complete (190 edges).
+\item The classrooms are sorted by capacity, largest first, and by name for equal capacities: \code{caps[k]} and \code{capNames[k]}.
+\item State of the search: \code{posOf[i]} (position of course $i$, or $-1$), \code{dayCount[s][d]} (exams of student $s$ on day $d$), \code{posSizes[p]} / \code{posCount[p]} (sizes of the courses already in position $p$) and \code{dayLoad[d]} (exams on day $d$).
+\end{itemize}
+
+\subsubsection{Checking whether a course can be placed in a position}
+\code{canPlace(i, p)} decides whether course $i$ can be put into position $p$ (day $d=\lfloor p/S\rfloor$, slot $s=p \bmod S$) given the courses already placed. It checks the mandatory constraints one by one:
+\begin{enumerate}[itemsep=1pt]
+\item \textbf{Same slot (FR18).} For every neighbour $j$ of $i$ that is placed: if \code{posOf[j] == p}, reject. Only neighbours need to be checked, because only they share students with $i$.
+\item \textbf{Consecutive slots (FR16).} For every placed neighbour $j$ with position $q$: if $q$ is on the same day ($\lfloor q/S\rfloor = d$) and $|q \bmod S - s| = 1$, reject. The last slot of a day and the first slot of the next day are not consecutive.
+\item \textbf{At most two exams per day (FR17).} For every student $t$ of course $i$: if \code{dayCount[t][d]} $\geq 2$, reject.
+\item \textbf{Classrooms (FR19 and FR21).} Let $a_1 \geq a_2 \geq \dots \geq a_k$ be the sizes of the $k-1$ courses already in $p$ together with course $i$, and $c_1 \geq c_2 \geq \dots$ the classroom capacities. Reject if $k$ exceeds the number of classrooms or if $a_r > c_r$ for some $r$. This test is exact: the courses of one slot fit into distinct classrooms if and only if the $r$-th largest course fits the $r$-th largest classroom for every $r$ (a larger course never fits a room that a smaller one does not fit).
+\end{enumerate}
+Classrooms are therefore \emph{not} chosen while searching; only the existence of a valid assignment is ensured. This avoids a wrong early choice (for example putting a small course into the only large room) that would make a feasible period look impossible. The rooms are assigned when the search has succeeded: in every position the courses are sorted by size (largest first, then by code) and the $r$-th course gets the room \code{capNames[r]}. By rule~4 this assignment is valid.
+
+\subsubsection{Search algorithm}
+\begin{lstlisting}
+function solve(placed):
+    if placed = n then return true                         // every course has a position
+    every 1024 calls: if now > deadline then timedOut := true; return false
+    best := none
+    for each course i with posOf[i] = -1:                   // choose the course to place
+        P(i) := [p in 0..D*S-1 in increasing order | canPlace(i, p)]
+        if P(i) is empty then return false                  // dead end: backtrack
+        if best = none or |P(i)| < |P(best)|
+           or (|P(i)| = |P(best)| and |neighbors[i]| > |neighbors[best]|)
+           or (|P(i)| = |P(best)| and |neighbors[i]| = |neighbors[best]| and sizes[i] > sizes[best])
+        then best := i
+    positions := P(best)
+    if goal = SPREAD_EVENLY then sort positions by (dayLoad[day of p], p)
+    for each p in positions:
+        place(best, p)                                      // update posOf, dayCount, posSizes, dayLoad
+        if solve(placed + 1) then return true
+        unplace(best, p)                                    // undo the updates
+        if timedOut then return false
+    return false
+\end{lstlisting}
+\textbf{Course order (tie-breaking).} The next course is the one with the fewest feasible positions (the most constrained course, so that dead ends are found early). Ties are broken by (1) the larger number of conflicting courses, (2) the larger course size, (3) the smaller index, i.e.\ the earlier course in the registration file. The order is therefore fully deterministic: the same data always gives the same schedule.
+
+\textbf{Position order.} Without a goal the positions are tried in increasing order: day~1 slot~1, day~1 slot~2, \dots, day~$D$ slot~$S$, so exams are placed as early as possible. With \code{SPREAD\_EVENLY} they are tried from the day with the fewest exams so far (ties: earlier position).
+
+\textbf{Outcome.} \code{run()} returns \code{FOUND} if \code{solve(0)} is true, \code{TIMEOUT} if the time limit stopped it, and \code{EXHAUSTED} otherwise. \code{EXHAUSTED} is a proof that no valid schedule exists for this period, because every position of every course was tried (only positions that violate a constraint are skipped).
+
+\subsubsection{Optional goals (Functional Requirement 23)}
+\begin{description}[leftmargin=0pt,style=nextline,itemsep=2pt]
+\item[\code{NONE}] The first valid schedule found is returned.
+\item[\code{SPREAD\_EVENLY}] Same search; only the position order changes as described above, so every course is put on the least loaded day that is feasible. The result is valid; it is a heuristic and does not guarantee a perfectly even distribution. For the sample data with 12 days and 4 slots every day gets one or two exams.
+\item[\code{FEWEST\_DAYS}] For $d = 1, 2, \dots, D$ (the user's number of days) the period $d \times S$ is tried: if \code{quickInfeasibility} rules it out, the next $d$ is tried immediately; otherwise a full search is run. The first $d$ with a schedule is returned, which is the minimum number of days because all smaller $d$ were proved impossible. The returned \code{Schedule} has the period $d \times S$, so the day view lists days 1 to $d$. All trials share \emph{one} deadline (\code{timeLimitMillis}, 20 seconds in the application) measured from the start of \code{generate}; if it is reached, the \code{TIMEOUT} message of Table~\ref{tab:genmessages} is returned with $P = D \times S$. If no $d \leq D$ works, the \code{EXHAUSTED} message of that table is returned with $P = D \times S$. For the sample data, $d=1..9$ are ruled out by the quick check and $d=10$ succeeds.
+\end{description}
+
+\subsubsection{Time limit and background execution}
+\code{MainFrame} calls \code{generate} with \code{timeLimitMillis = 20000}. The deadline is checked every 1024 calls of \code{solve}, so the search stops at most a few milliseconds after 20 seconds. The search runs in a JavaFX \code{Task} on a separate daemon thread named \code{scheduler}, so that the window stays responsive; the result is handled in \code{onSucceeded}, which JavaFX runs on the user interface thread (Figure~\ref{fig:genseq}). If the task throws an unexpected exception, \code{onFailed} shows \code{"Generation failed: <message>"}.
+
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{figures/generate_seq.png}\caption{UML sequence diagram: successful generation in the background.}\label{fig:genseq}\end{figure}
+
+\subsubsection{Independent verification}
+Before a schedule is accepted, \code{MainFrame} calls \code{ConstraintChecker.check}. This class shares no code with the scheduler, so an error in the search cannot hide itself. If the list of violations is not empty, the schedule is \emph{not} shown and the status reads \code{"Internal error, schedule rejected: <first violation>"}. Thus the application never shows a schedule that violates a constraint.
+
+\subsubsection{Example}
+For the sample data (10 classrooms with 40 seats, 20 courses with 40 students each, 239 different students, at most 8 courses per student) and 10 days with 4 slots, the search takes about 25~ms. Since all courses conflict pairwise, every position holds one course and at most two slots per day (1 and 3) can be used; the result is: day~1 slot~1 \code{CourseCode\_01}, day~1 slot~3 \code{CourseCode\_02}, day~2 slot~1 \code{CourseCode\_03}, \dots, day~10 slot~3 \code{CourseCode\_20}, all in \code{Classroom\_01}. \code{ConstraintChecker} reports no violation.
+
+\req{Functional Requirement 9}{The user shall be able to generate an exam schedule from the current data and exam period.}
+\req{Functional Requirement 16}{The system shall not assign two exams of the same student to two consecutive slots of the same day.}
+\req{Functional Requirement 17}{The system shall not assign more than two exams of the same student to the same day.}
+\req{Functional Requirement 18}{The system shall not assign two exams of the same student to the same slot.}
+\req{Functional Requirement 19}{The system shall not assign more than one exam to the same classroom in the same slot.}
+\req{Functional Requirement 21}{The system shall assign every course to a classroom whose capacity is not smaller than the number of students registered to that course.}
+\req{Functional Requirement 22}{The system shall search for a schedule that satisfies all the constraints above and shall not produce a schedule that violates any of them.}
+\req{Functional Requirement 23}{The system should optionally improve the produced schedule according to a selected goal, such as spreading the exams equally over the exam period, finishing the exams in the minimum number of days, using the minimum or a balanced number of classrooms per day, or placing crowded, important or difficult courses at the beginning or the end of the exam period.}

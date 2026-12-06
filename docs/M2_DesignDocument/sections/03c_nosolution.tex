@@ -1,4 +1,44 @@
-\subsection{No solution}
+\subsection{No valid schedule}
+The mandatory constraints are never relaxed. When no valid schedule can be produced for the current data and exam period, \code{generate} returns a \code{Result} with \code{isSuccess() == false}, no schedule, and a message that tells the user why and what to do. The previous data is not changed; the user increases the number of days or slots (Functional Requirement~8) and presses \emph{Generate} again (Figure~\ref{fig:nosol}).
 
-\begin{figure}[H]\centering\includegraphics[width=0.8\textwidth]{figures/nosol_flow.png}\caption{No valid schedule for the chosen period.}\end{figure}
-Mandatory constraints are never relaxed. Before searching, two necessary conditions are tested: a student with $m$ exams needs at least $\lceil m/2\rceil$ days, and courses that pairwise share students need different slots, of which at most $\lceil s/2\rceil$ fit on one day for $s$ slots per day. If one fails, the message names the reason and the minimum number of days (for the sample data with 5 days and 4 slots: 20 courses share students pairwise, so at least 10 days are needed). If the search runs out of time without proof, the message says no schedule was found in time and suggests more days. In both cases the user increases the days or slots and generates again; nothing is changed.
+\subsubsection{Checks before the search}
+Two necessary conditions are tested first in \code{quickInfeasibility(courses, period)}. If one of them fails, no valid schedule can exist, and the user gets an exact reason and the minimum number of days without waiting for the search.
+\begin{enumerate}
+\item \textbf{Exams per student.} Let $m$ be the largest number of courses of one student. With at most two exams per day (FR17) this student needs at least $\lceil m/2\rceil$ days. If $\lceil m/2\rceil > D$ the period is impossible. (Sample data: $m = 8$, so at least 4 days.)
+\item \textbf{Group of pairwise conflicting courses (clique).} If $k$ courses all share students pairwise, they need $k$ different positions (FR18), and on one day no two of them may be in consecutive slots (FR16), so one day holds at most $\lceil S/2\rceil$ of them. If $k > D\cdot\lceil S/2\rceil$ the period is impossible, and at least $\lceil k/\lceil S/2\rceil\rceil$ days are needed. (Sample data: $k=20$, $S=4$, so at least 10 days.)
+\end{enumerate}
+Finding the largest clique is itself a hard problem, so a large clique is found greedily. Any clique found gives a correct lower bound; a larger one only makes the bound stronger.
+\begin{lstlisting}
+function largestCliqueSize(conflict, degree):        // conflict[i][j]: courses i and j share a student
+    best := 0
+    for each course seed:
+        clique := [seed]
+        candidates := neighbours of seed, sorted by degree descending (equal degree: smaller course index first)
+        for each c in candidates:
+            if c conflicts with every member of clique then add c to clique
+        best := max(best, |clique|)
+    return best
+\end{lstlisting}
+Check~1 is done first; its message names the student with the most exams; if several students have that number, the one with the alphabetically smallest ID is named (\code{Std\_ID\_121} in the sample data, ahead of \code{Std\_ID\_181}). The checks need $O(n^2\cdot\bar{s})$ time for building the conflict matrix ($\bar{s}$: average course size) and $O(n^3)$ for the cliques, i.e.\ a few milliseconds for hundreds of courses.
+
+\subsubsection{Results and messages}
+Table~\ref{tab:genmessages} lists every outcome of \code{generate} in the order in which it is tested, and the exact message (\code{P} is the period as \code{"5 days x 4 slots"}). The messages distinguish a \emph{proved} impossibility (``No valid schedule exists'') from a search that ran out of time without proof (``No valid schedule was found \dots\ within the time limit'').
+
+\begin{longtable}{@{}p{3.6cm}p{11.6cm}@{}}
+\caption{Results of \code{ExamScheduler.generate}.}\label{tab:genmessages}\\
+\toprule\textbf{Case} & \textbf{Message of the \code{Result}}\\\midrule\endfirsthead
+\toprule\textbf{Case} & \textbf{Message of the \code{Result}}\\\midrule\endhead
+No course / no classroom & \code{There are no courses to schedule.} / \code{There are no classrooms.}\\
+A course larger than every room & \code{No valid schedule exists: X has n students but the largest classroom has only c seats.}\\
+Check 1 fails & \code{No valid schedule exists for P: student S has m exams and at most two exams fit on a day, so at least k days are needed. The mandatory constraints cannot be relaxed; increase the number of days (or slots) and try again.}\\
+Check 2 fails & \code{No valid schedule exists for P: k of the courses share students pairwise, so they need different slots, and with S slots per day at most h of them fit on one day (no two in consecutive slots); at least d days are needed. The mandatory constraints cannot be relaxed; increase the number of days (or slots) and try again.}\\
+Search \code{EXHAUSTED} & \code{No valid schedule exists for P. The mandatory constraints cannot be relaxed; increase the number of days (or slots) and try again.}\\
+Search \code{TIMEOUT} & \code{No valid schedule was found for P within the time limit. Increase the number of days (or slots) and try again.}\\
+Search \code{FOUND} & \code{A valid schedule was found: n exams in P.} (with \code{FEWEST\_DAYS}: \code{... n exams in d day(s) of the D available.})\\\bottomrule
+\end{longtable}
+\code{MainFrame} shows the message in the status area of the Schedule tab. On success it appends \code{" Open the Views tab to see it."}.
+
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{figures/nosol_flow.png}\caption{UML sequence diagram: no schedule for 5 days, then a schedule for 10 days (sample data).}\label{fig:nosol}\end{figure}
+
+\req{Functional Requirement 14}{The user shall be informed when no valid schedule can be produced for the current data and exam period.}
+\req{Functional Requirement 8}{The user shall be able to define the exam period, that is, the number of days and the number of slots per day.}

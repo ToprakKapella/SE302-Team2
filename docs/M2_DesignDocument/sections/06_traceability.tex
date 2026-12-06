@@ -24,9 +24,9 @@ Table~\ref{tab:frtrace} maps every functional requirement of the requirements do
 16 & No consecutive slots & 3.2.2 & \code{Search.canPlace} rule 2; \code{ConstraintChecker.check}\\
 17 & Max.\ two exams per day & 3.2.2 & \code{canPlace} rule 3 (\code{dayCount}); \code{check} (\code{MAX\_EXAMS\_PER\_DAY})\\
 18 & No two exams in one slot & 3.2.2 & \code{canPlace} rule 1; \code{check}\\
-19 & One exam per room and slot & 3.2.2 & \code{canPlace} rule 4, \code{toSchedule}; \code{check}\\
+19 & One exam per room and slot & 3.2.2 & \code{canPlace} rule 4, classroom check (3.2.2); \code{check}\\
 20 & Every course exactly once & 2.1, 3.2 & \code{Schedule.assign} (one entry per course), \code{solve}; \code{check}\\
-21 & Room capacity & 3.2.2 & \code{canPlace} rule 4, \code{toSchedule}; \code{check}\\
+21 & Room capacity & 3.2.2 & \code{canPlace} rule 4, classroom check (3.2.2); \code{check}\\
 22 & Valid schedule only & 3.2, 3.3 & complete backtracking, no relaxation, \code{ConstraintChecker} verification\\
 23 & Optional goals & 3.2.4 & \code{ExamScheduler.Goal} (\code{SPREAD\_EVENLY}, \code{FEWEST\_DAYS})\\
 24 & Reject invalid files & 3.1.2 & \code{ImportException}, Table~\ref{tab:importerrors}\\\bottomrule

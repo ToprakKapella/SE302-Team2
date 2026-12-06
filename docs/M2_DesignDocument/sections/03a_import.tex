@@ -1,3 +1,89 @@
-\subsection{Importing files}
-\begin{figure}[H]\centering\includegraphics[width=0.8\textwidth]{figures/import_seq.png}\caption{Importing a registration file.}\end{figure}
-The same flow is used for classrooms and the student list. A file is accepted only completely: if any line is malformed (missing or non-numeric capacity, duplicate classroom, empty or duplicate student in a course, empty file) the importer throws an exception with the line number and reason, the window shows it and the data in memory stays unchanged. Byte order marks, Windows line endings, title lines and both \texttt{;} and \texttt{,} separators are handled. After a registration or student-list import, students that are registered but not in the student list are reported as a warning.
+\subsection{Importing and editing data}
+\subsubsection{Input file formats}
+All input files are plain text files encoded in UTF-8 (a byte order mark at the start is removed) with Windows or Unix line endings (\code{\textbackslash r} is removed). Leading and trailing spaces of every line and every field are removed, and empty lines are ignored everywhere. The application reads three kinds of files; the names of the files do not matter, because the user chooses the kind with the menu item.
+
+\paragraph{Classroom file (Functional Requirement 1).} Every data line has the form \code{name;capacity}; a comma is also accepted as the separator. Example (sample file):
+\begin{lstlisting}[numbers=none]
+ALL OF THE CLASSROOMS; AND THEIR CAPACITIES IN THE SYSTEM
+Classroom_01;40
+Classroom_02;40
+\end{lstlisting}
+A line is a \emph{valid data line} when splitting it at \code{;} or \code{,} gives exactly two fields, the first field is not empty, and the second field consists of 1 to 9 decimal digits. \textbf{Title line:} only the \emph{first} non-empty line of the file may be a title. It is a title if it is not a valid data line \emph{and} it contains at least one letter after its first \code{;} or \code{,} (or, if it has no separator, at least one letter at all); it is then skipped. Every other line that is not a valid data line rejects the file (Table~\ref{tab:importerrors}), so a first line such as \code{Classroom\_01;} (missing capacity) or \code{Classroom\_01;-5} is rejected and not mistaken for a title. The title of the sample file contains a semicolon, but its second field (\code{AND THEIR CAPACITIES IN THE SYSTEM}) is not a number, so it is correctly treated as a title. The capacity must be at least 1 and every classroom name may appear only once.
+
+\paragraph{Registration file (Functional Requirement 2).} The file is a sequence of blocks. A block is a line with a course code, followed (after optional empty lines) by one line with the list of the students registered to that course. Example (sample file):
+\begin{lstlisting}[numbers=none]
+CourseCode_01
+['Std_ID_170', 'Std_ID_077', 'Std_ID_097', ..., 'Std_ID_138']
+
+CourseCode_02
+['Std_ID_005', ...]
+\end{lstlisting}
+Parsing rules: a non-empty line that starts with \code{[} is a \emph{student list}; every other non-empty line is a \emph{course code} (the whole trimmed line). A student list belongs to the course code read last before it; it must end with \code{]}. The text between the brackets is split at commas; every element is trimmed and one pair of enclosing single (\code{'}) or double (\code{"}) quotes is removed. The resulting student IDs must not be empty and must not repeat within the course. Every course code must be followed by exactly one student list with at least one student, and a course code may appear only once in the file. The registration file has no title line. A student list must be written on one line.
+
+\paragraph{Student list file (Functional Requirement 3, optional).} One student ID per line, for example \code{Std\_ID\_001}. The first non-empty line is skipped as a title if it contains a space or a semicolon (the sample title is \code{ALL OF THE STUDENTS IN THE SYSTEM}); any later line with a space or a semicolon rejects the file. IDs must be unique.
+
+\paragraph{The file \code{sampleData\_AllCourses.csv} is not imported.} It contains only the 20 course codes, which are also the 20 course codes of the registration file. A course needs its registered students to be scheduled, so the registration file is the only source of courses; the course list would add no information. A course that has no registered students cannot appear in the registration file (it would be rejected). If the user wants to add a course by hand, the Courses tab is used (Section~4.1). A course added there has no students until students are added to it; it is still scheduled like every other course (it gets a day, a slot and a classroom, since every classroom has enough seats for it).
+
+\subsubsection{Import errors}
+A file is imported \emph{completely or not at all}: \code{CsvImporter} first parses the whole file into new objects and only returns them when no error was found, and \code{MainFrame} replaces the data in \code{DataStore} only after a successful return. Table~\ref{tab:importerrors} lists every error and the exact message (the line number counts all lines from 1, including empty lines and the title line). \code{MainFrame} shows the message in an error dialog prefixed by \code{"Import failed (nothing was changed):"}.
+
+\begin{longtable}{@{}p{4.3cm}p{10.9cm}@{}}
+\caption{Import errors and messages (\code{ImportException}).}\label{tab:importerrors}\\
+\toprule\textbf{Situation} & \textbf{Message}\\\midrule\endfirsthead
+\toprule\textbf{Situation} & \textbf{Message}\\\midrule\endhead
+File cannot be read & \code{The file X could not be read: <system reason>}\\
+\multicolumn{2}{@{}l}{\emph{Classroom file}}\\
+Line not \code{name;capacity} (missing, empty or non-numeric capacity, more than two fields) & \code{Line n of the classroom file is not in the form 'name;capacity': "<line>".}\\
+Capacity 0 & \code{Line n: the capacity of X must be positive.}\\
+Duplicate classroom & \code{Line n: the classroom X appears more than once.}\\
+No classroom in the file & \code{The classroom file does not contain any classroom.}\\
+\multicolumn{2}{@{}l}{\emph{Registration file}}\\
+List without a course code before it, or a second list for the same code & \code{Line n: a student list was found without a course code before it.}\\
+List not closed & \code{Line n: the student list of X is not closed with ']'.}\\
+Empty student ID (e.g.\ \code{['A', '', 'B']}) & \code{Line n: the student list of X contains an empty student ID.}\\
+Student twice in one course & \code{Line n: the student S is registered twice to X.}\\
+Empty list \code{[]} & \code{Line n: the course X has no registered students.}\\
+Course code without a list & \code{Line n: the course X has no student list.} (n = line of the code)\\
+Duplicate course & \code{Line n: the course X appears more than once.}\\
+No course in the file & \code{The registration file does not contain any course.}\\
+\multicolumn{2}{@{}l}{\emph{Student list file}}\\
+Line with space or \code{;} after the first line & \code{Line n of the student file is not a single student ID: "<line>".}\\
+Duplicate ID & \code{Line n: the student S appears more than once.}\\
+No student & \code{The student file does not contain any student.}\\\bottomrule
+\end{longtable}
+
+\textbf{Unknown students} are not an error (Section~1.4). After a registration file or a student list was imported, and if both exist, \code{DataStore.unknownStudents()} is called; if it is not empty, the warning is shown in an information dialog (\code{Alert}, type \code{INFORMATION}), because the user may be on any tab, and also in the status area of the Schedule tab: \code{"Imported F. Warning: k registered student(s) are not in the student list, e.g. Std\_ID\_300 (course CourseCode\_05)."}. With the sample files $k=0$ (239 registered students, all in the list of 250).
+
+\subsubsection{Import flow and re-import}
+Figure~\ref{fig:importseq} shows the import of a registration file; the classroom file and the student list are imported in the same way with \code{readClassrooms} / \code{replaceClassrooms} and \code{readStudentList} / \code{replaceStudentList}. Importing a file of a kind that is already loaded \emph{replaces} all data of that kind (Functional Requirement~7); data of the other kinds is kept, and the current schedule is discarded (state DataReady). The user can therefore change a file outside the application, import it again and press \emph{Generate} again.
+
+\begin{figure}[H]\centering\includegraphics[width=0.85\textwidth]{figures/import_seq.png}\caption{UML sequence diagram: importing a registration file.}\label{fig:importseq}\end{figure}
+
+\req{Functional Requirement 1}{The user shall be able to import a file that contains the classrooms and their capacities.}
+\req{Functional Requirement 2}{The user shall be able to import a file that contains the courses and the students registered to each course.}
+\req{Functional Requirement 3}{The user shall be able to import, optionally, a file that contains the list of all students.}
+\req{Functional Requirement 7}{The user shall be able to import a changed file again and run the scheduling again.}
+\req{Functional Requirement 24}{The system shall reject an imported file that is malformed or inconsistent and shall show a clear error message that describes the problem.}
+
+\subsubsection{Editing classrooms, courses and registrations}
+The data can be changed in the application without changing the files (Functional Requirements 4--6). All changes follow the same pattern (Figure~\ref{fig:editseq}): \code{MainFrame} asks for the values in a dialog, calls one method of \code{DataStore} or \code{Course}, and on success calls \code{changed()}, which discards the schedule, refreshes all tables and shows \code{"Data changed - generate the schedule again."}. If the method throws, the message is shown in an error dialog and nothing is changed. Table~\ref{tab:edits} lists the operations.
+
+\begin{figure}[H]\centering\includegraphics[width=0.8\textwidth]{figures/edit_seq.png}\caption{UML sequence diagram: changing classrooms, courses or registrations.}\label{fig:editseq}\end{figure}
+
+\begin{longtable}{@{}p{2.9cm}p{4.6cm}p{7.6cm}@{}}
+\caption{Data editing operations.}\label{tab:edits}\\
+\toprule\textbf{Control} & \textbf{Method called} & \textbf{Rejected when (message)}\\\midrule\endfirsthead
+\toprule\textbf{Control} & \textbf{Method called} & \textbf{Rejected when (message)}\\\midrule\endhead
+Classrooms: \emph{Add} (Name, Capacity) & \code{addClassroom(new Classroom(name, cap))} & empty name (\code{Classroom name must not be empty.}); capacity not a whole number (\code{Please enter a whole number for the capacity.}); capacity $\leq 0$ (\code{Capacity of a classroom must be positive.}); name exists (\code{Classroom X already exists.})\\
+Classrooms: \emph{Edit} & \code{renameClassroom(old, name, cap)} & as \emph{Add}; no row selected (\code{Select a classroom first.})\\
+Classrooms: \emph{Remove} & \code{removeClassroom(name)} & no row selected (\code{Select a classroom first.})\\
+Courses: \emph{Add} (Code) & \code{addCourse(new Course(code))} & empty code (\code{Course code must not be empty.}); code exists (\code{Course X already exists.}). The new course has no students yet.\\
+Courses: \emph{Rename} & \code{renameCourse(old, code)} & as \emph{Add}; no course selected (\code{Select a course first.}); unknown old code (\code{Unknown course X})\\
+Courses: \emph{Remove} & \code{removeCourse(code)} & no course selected (\code{Select a course first.})\\
+Courses: \emph{Add student} (Student ID) & \code{getCourse(code)\allowbreak.addStudent(id)} & no course selected (\code{Select a course first.}); empty ID, checked by \code{MainFrame} before the call (\code{Student ID cannot be empty.}); \code{addStudent} returns \code{false}, which \code{MainFrame} shows as \code{Student already registered.}\\
+Courses: \emph{Remove student} & \code{getCourse(code)\allowbreak.removeStudent(id)} & no course or no student selected (\code{Select a course and a student.})\\\bottomrule
+\end{longtable}
+
+\req{Functional Requirement 4}{The user shall be able to add, edit and remove classrooms and their capacities in the application.}
+\req{Functional Requirement 5}{The user shall be able to add, edit and remove courses in the application.}
+\req{Functional Requirement 6}{The user shall be able to add, edit and remove the registrations of students to courses in the application.}

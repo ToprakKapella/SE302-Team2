@@ -6,7 +6,7 @@ The four views are produced by \code{ScheduleViews} from the current \code{Sched
 \textbf{Choosing the item.} The Views tab has a box for the view type (\emph{By classroom}, \emph{By student}, \emph{By course}, \emph{By day}) and a second box for the item. It is filled when the tab is opened, when the view type changes and after every generation, and its first item is selected:
 \begin{itemize}[itemsep=1pt]
 \item classroom view: all classroom names in the order of \code{DataStore.getClassrooms()};
-\item student view: all registered students (\code{DataStore.registeredStudents()}, 239 in the sample data), sorted alphabetically. Because the list is long, the box is \emph{editable}: typing filters the list to the IDs that contain the typed text (for example \code{121} leaves \code{Std\_ID\_121}); choosing an entry or pressing Enter shows the view. A typed ID that is not registered to any course shows an empty table and the status \code{"Student X is not registered to any course."};
+\item student view: all registered students (\code{DataStore.registeredStudents()}, 239 in the sample data), sorted alphabetically. Because the list is long, the box is \emph{editable}: typing filters the list to the IDs that contain the typed text (for example \code{121} leaves \code{Std\_ID\_121}); choosing an entry or pressing Enter shows the view. A typed ID that is not registered to any course shows an empty table whose placeholder text is \code{"Student X is not registered to any course."};
 \item course view: no item, the box is empty and disabled;
 \item day view: \code{Day 1} \dots\ \code{Day D} of the schedule's period.
 \end{itemize}

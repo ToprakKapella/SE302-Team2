@@ -1,5 +1,22 @@
-\subsection{Import and data editing screens}
-Menu \emph{File} offers \emph{Import classrooms}, \emph{Import registrations}, \emph{Import student list} and \emph{Exit}; each opens a file chooser. The tabs \emph{Classrooms} and \emph{Courses} show the loaded data in tables.
-\begin{figure}[H]\centering\includegraphics[width=0.8\textwidth]{figures/classrooms.png}\caption{Classrooms tab: \emph{Add}, \emph{Edit}, \emph{Remove}.}\end{figure}
-\begin{figure}[H]\centering\includegraphics[width=0.8\textwidth]{figures/courses.png}\caption{Courses tab: \emph{Add}, \emph{Rename}, \emph{Remove} for courses; \emph{Add student}, \emph{Remove student} for the selected course.}\end{figure}
-Invalid input (empty or duplicate name, non-numeric capacity) is rejected with an error dialog; any data change discards the current schedule and asks the user to generate again.
+\subsection{Classrooms and Courses tabs}
+\paragraph{Classrooms tab.} A table with the columns \emph{Classroom} and \emph{Capacity} (one row per classroom, in the order of \code{DataStore.getClassrooms()}) and the buttons \emph{Add}, \emph{Edit} and \emph{Remove} below it.
+\begin{figure}[H]\centering\includegraphics[width=0.75\textwidth]{figures/classrooms.png}\caption{Classrooms tab (wireframe).}\end{figure}
+\begin{itemize}[itemsep=1pt]
+\item \emph{Add} opens the dialog \emph{Add classroom} with two text fields, \emph{Name:} and \emph{Capacity:}, and the buttons \emph{OK} and \emph{Cancel}.
+\item \emph{Edit} opens the dialog \emph{Edit classroom} with the same fields, filled with the selected row.
+\item \emph{Remove} removes the selected classroom without a further question (it can be added again or re-imported).
+\end{itemize}
+
+\paragraph{Courses tab.} The tab is split into two parts. On the left a table with the columns \emph{Course} and \emph{Students} (the course size) and the buttons \emph{Add}, \emph{Rename}, \emph{Remove}; on the right the title \emph{Students of the selected course}, the list of the IDs registered to the selected course (sorted alphabetically) and the buttons \emph{Add student} and \emph{Remove student}.
+\begin{figure}[H]\centering\includegraphics[width=0.75\textwidth]{figures/courses.png}\caption{Courses tab (wireframe).}\end{figure}
+\begin{itemize}[itemsep=1pt]
+\item \emph{Add} opens \emph{Add course} with the field \emph{Code:}; \emph{Rename} opens \emph{Rename course} with the code of the selected course.
+\item \emph{Remove} removes the selected course with its registrations.
+\item \emph{Add student} opens \emph{Add student} with the field \emph{Student ID:} and registers the ID to the selected course; \emph{Remove student} removes the student selected in the right list from the selected course.
+\end{itemize}
+Each button calls the method given in Table~\ref{tab:edits} and shows its error message when the input is rejected. After every accepted change the tables are refreshed, the schedule is discarded and the status area shows \code{"Data changed - generate the schedule again."} (Section~3.1). The dialogs do not close the main window and keep the entered values only until \emph{OK} or \emph{Cancel}.
+
+These screens satisfy Functional Requirements 4, 5 and 6 together with the behaviour in Section~3.1.
+\req{Functional Requirement 4}{The user shall be able to add, edit and remove classrooms and their capacities in the application.}
+\req{Functional Requirement 5}{The user shall be able to add, edit and remove courses in the application.}
+\req{Functional Requirement 6}{The user shall be able to add, edit and remove the registrations of students to courses in the application.}
