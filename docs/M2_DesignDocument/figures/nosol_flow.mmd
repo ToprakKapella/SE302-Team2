@@ -3,11 +3,11 @@ actor U as User
 participant G as MainFrame
 participant S as ExamScheduler
 U->>G: Generate (5 days x 4 slots)
-G->>S: generate(...)
-S-->>G: Result(success=false, message)
-G-->>U: message: why impossible, e.g. "at least 10 days are needed"
-U->>G: increases days (or slots), Generate again
-G->>S: generate(...)
-S-->>G: Result(success=true, schedule)
-G-->>U: "A valid schedule was found"
-Note over U,S: Mandatory constraints are never relaxed. The goal "fewest days" tries 1..N days.
+G->>S: generate(courses, rooms, 5x4, NONE, 20000)
+S->>S: quickInfeasibility: clique of 20 courses, 2 per day
+S-->>G: Result(false, null, "No valid schedule exists for 5 days x 4 slots: ... at least 10 days are needed. ...")
+G-->>U: message in status area, data and previous state unchanged
+U->>G: sets Days = 10, Generate
+G->>S: generate(courses, rooms, 10x4, NONE, 20000)
+S-->>G: Result(true, schedule, "A valid schedule was found: 20 exams in 10 days x 4 slots.")
+G-->>U: schedule shown in the Views tab

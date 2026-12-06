@@ -1,0 +1,19 @@
+sequenceDiagram
+actor U as User
+participant G as MainFrame (JavaFX thread)
+participant T as Task (thread "scheduler")
+participant S as ExamScheduler
+participant C as ConstraintChecker
+U->>G: Generate (days, slots, goal)
+G->>G: check data loaded, commit spinner values
+G->>G: disable Generate and data controls, status "Generating..."
+G->>T: start Task (daemon thread)
+T->>S: generate(courses, rooms, period, goal, 20000)
+S->>S: quickInfeasibility(courses, period)
+S->>S: backtracking search (Search.run)
+S-->>T: Result(success=true, schedule, message)
+T-->>G: onSucceeded (back on the JavaFX thread)
+G->>C: check(schedule, courses, rooms)
+C-->>G: [] (no violations)
+G->>G: this.schedule = schedule, enable controls
+G-->>U: status "A valid schedule was found: 20 exams in 10 days x 4 slots. Open the Views tab to see it."

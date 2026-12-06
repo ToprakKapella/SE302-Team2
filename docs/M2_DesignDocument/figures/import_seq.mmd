@@ -3,15 +3,22 @@ actor U as User
 participant G as MainFrame
 participant I as CsvImporter
 participant D as DataStore
-U->>G: File > Import registrations
-G->>U: file chooser
-U->>G: selects CSV
+U->>G: File > Import registrations...
+G->>U: FileChooser (filter *.csv, *.txt)
+U->>G: selects file (or Cancel: nothing happens)
 G->>I: readRegistrations(path)
+I->>I: read all lines (UTF-8), remove BOM and CR
+I->>I: parse and validate every line
 alt file valid
-I-->>G: List of Course
+I-->>G: List<Course>
 G->>D: replaceCourses(list)
-G-->>U: "Imported" (+ warning if students not in student list)
-else file invalid (empty, duplicate, malformed line)
-I-->>G: ImportException(line number, reason)
-G-->>U: error dialog, data unchanged
+G->>G: schedule = null, refresh tables
+opt student list loaded and some students unknown
+G->>D: unknownStudents()
+D-->>G: ["Std_ID_300 (course CourseCode_05)", ...]
+end
+G-->>U: status "Imported file.csv." (+ warning)
+else file invalid
+I-->>G: throws ImportException(line number, reason)
+G-->>U: error dialog "Import failed (nothing was changed): ..."
 end

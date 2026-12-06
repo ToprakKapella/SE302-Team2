@@ -2,6 +2,8 @@ flowchart TB
 main["com.team2.examscheduler<br/>Main"] --> gui
 main --> io
 main --> scheduler
+main --> constraints
+main --> views
 gui["gui<br/>MainFrame (JavaFX windows, menus, help)"] --> io["io<br/>CsvImporter, ImportException"]
 gui --> scheduler["scheduler<br/>ExamScheduler (+ Goal, Result)"]
 gui --> constraints

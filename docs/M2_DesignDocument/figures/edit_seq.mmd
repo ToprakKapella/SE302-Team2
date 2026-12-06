@@ -1,0 +1,21 @@
+sequenceDiagram
+actor U as User
+participant G as MainFrame
+participant D as DataStore
+participant C as Course
+U->>G: selects a row, presses Edit / Add / Remove
+alt Add or Edit
+G->>U: dialog with fields (pre-filled for Edit)
+U->>G: OK (Cancel: nothing happens)
+G->>D: addClassroom / renameClassroom / addCourse / renameCourse
+else Add student / Remove student
+G->>C: addStudent(id) / removeStudent(id)
+else Remove
+G->>D: removeClassroom(name) / removeCourse(code)
+end
+alt accepted
+G->>G: changed(): schedule = null, refresh tables and views
+G-->>U: status "Data changed - generate the schedule again."
+else IllegalArgumentException / NumberFormatException
+G-->>U: error dialog with the message, data unchanged
+end

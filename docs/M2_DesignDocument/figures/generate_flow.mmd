@@ -1,17 +1,24 @@
 flowchart TD
-A([User presses Generate]) --> B{courses and classrooms loaded?}
-B -- no --> B1[Show error] --> Z([End])
-B -- yes --> C[quickInfeasibility: exams per student, clique of shared-student courses]
-C -- impossible --> N[Result: no schedule + reason + minimum days] --> M
-C -- possible --> D[Backtracking: pick unplaced course with fewest feasible positions]
-D --> E[Try each day/slot: not same or consecutive slot as a course sharing students, max 2 exams per student per day]
-E --> F[Assign classroom: capacity at least course size, one exam per room per slot]
-F --> G{all courses placed?}
-G -- no --> D
-G -- dead end --> H[Backtrack]
-H --> D
-G -- yes --> I[ConstraintChecker.check independent verification]
-I -- violations --> X[Reject: internal error]
-I -- ok --> S[Show Schedule, enable Views]
-D -- time limit 20 s --> T[Result: no schedule found in time, try more days] --> M
-N --> M[Show message to user; data unchanged]
+A([generate called]) --> B{courses and rooms non-empty?}
+B -- no --> F1[Result: no courses / no classrooms]
+B -- yes --> C{every course fits the largest room?}
+C -- no --> F2[Result: course X has n students, largest room m seats]
+C -- yes --> G{goal = FEWEST_DAYS?}
+G -- yes --> L[for d = 1 .. D: skip d if quickInfeasibility of d x S fails, otherwise Search with period d x S]
+L -- first d with a schedule --> OK
+L -- no d works --> EX
+L -. 20 s elapsed .-> TO
+G -- no --> Q{quickInfeasibility fails?}
+Q -- yes --> F3[Result: no schedule + reason + minimum days]
+Q -- no --> S[Search: build conflict graph, sort rooms by capacity]
+S --> P[choose unplaced course with fewest feasible positions]
+P --> T{feasible positions?}
+T -- none --> BK[backtrack]
+BK --> P
+T -- some --> V[try positions in order, place course]
+V --> W{all placed?}
+W -- no --> P
+W -- yes --> R[assign rooms per slot, largest course to largest room]
+R --> OK[Result: success + schedule]
+S -. 20 s elapsed .-> TO[Result: not found in time]
+BK -. all positions of first course tried .-> EX[Result: no schedule exists]

@@ -8,3 +8,5 @@ Generating --> ScheduleReady : success and check OK
 Generating --> DataReady : no schedule, message shown
 ScheduleReady --> DataReady : data changed, schedule discarded
 ScheduleReady --> Generating : Generate again
+DataReady --> PartialData : all classrooms or all courses removed
+PartialData --> NoData : remaining data removed

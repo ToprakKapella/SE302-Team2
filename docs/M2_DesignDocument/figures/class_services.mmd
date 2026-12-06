@@ -18,6 +18,7 @@ class CsvImporter {
 }
 class ImportException {
   +ImportException(String message)
+  +ImportException(String message, Throwable cause)
 }
 class ExamScheduler {
   +generate(courses, rooms, period, Goal goal, long timeLimitMillis) Result
