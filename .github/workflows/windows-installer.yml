@@ -1,0 +1,95 @@
+name: Windows installer
+
+# Builds the Windows installer (.exe) with a bundled Java runtime that includes JavaFX,
+# so the user needs no Java or JavaFX installed. Start it from GitHub: Actions > Windows installer > Run workflow.
+# The project is in the folder exam-scheduler/ of the repository; this file must stay in .github/workflows/ at the root.
+# When a tag such as v1.0 is pushed, the installer is also attached to the GitHub Release of that tag.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: exam-scheduler
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Download JavaFX SDK and jmods (Windows)
+        run: |
+          $v = '21.0.5'
+          Invoke-WebRequest "https://download2.gluonhq.com/openjfx/$v/openjfx-${v}_windows-x64_bin-sdk.zip" -OutFile sdk.zip
+          Invoke-WebRequest "https://download2.gluonhq.com/openjfx/$v/openjfx-${v}_windows-x64_bin-jmods.zip" -OutFile jmods.zip
+          Expand-Archive sdk.zip -DestinationPath fx
+          Expand-Archive jmods.zip -DestinationPath fxj
+          $sdk = (Get-ChildItem fx -Directory | Select-Object -First 1).FullName
+          $jm = (Get-ChildItem fxj -Directory | Select-Object -First 1).FullName
+          "FXLIB=$sdk\lib" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "FXJMODS=$jm" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Compile, test and build the jar
+        run: |
+          New-Item -ItemType Directory out, testout, input | Out-Null
+          $src = Get-ChildItem src/main/java -Recurse -Filter *.java | ForEach-Object FullName
+          javac --release 17 --module-path $env:FXLIB --add-modules javafx.controls,javafx.web -d out $src
+          Copy-Item src/main/resources/help.html out/
+          "Main-Class: com.team2.examscheduler.Main" | Out-File -Encoding ascii manifest.txt
+          jar cfm input/exam-scheduler.jar manifest.txt -C out .
+          $tests = Get-ChildItem src/test/java -Recurse -Filter *.java | ForEach-Object FullName
+          javac --release 17 -cp out -d testout $tests
+          foreach ($t in 'ImportTests', 'TestRunner', 'GoalTests') {
+            java -cp "out;testout" "com.team2.examscheduler.$t" sampleData
+            if ($LASTEXITCODE -ne 0) { throw "$t failed" }
+          }
+
+      - name: Build app image with bundled runtime
+        run: |
+          jpackage --type app-image --name ExamScheduler --input input --main-jar exam-scheduler.jar `
+            --main-class com.team2.examscheduler.Main `
+            --module-path "$env:FXJMODS;$env:JAVA_HOME\jmods" --add-modules javafx.controls,javafx.web `
+            --dest image
+
+      - name: Smoke test with the bundled runtime only
+        run: |
+          & "image\ExamScheduler\runtime\bin\java.exe" -cp "image\ExamScheduler\app\exam-scheduler.jar" com.team2.examscheduler.Main `
+            --classrooms sampleData/sampleData_AllClassroomsAndTheirCapacities.csv `
+            --registrations sampleData/sampleData_AllAttendanceLists.csv --days 10 --slots 4
+          if ($LASTEXITCODE -ne 0) { throw "smoke test failed" }
+          & "image\ExamScheduler\runtime\bin\java.exe" --list-modules | Select-String javafx
+
+      - name: Make sure WiX 3 is available (jpackage needs it for the .exe)
+        run: |
+          if (-not (Get-Command candle.exe -ErrorAction SilentlyContinue)) {
+            choco install wixtoolset --version 3.14.1 -y --no-progress
+            "C:\Program Files (x86)\WiX Toolset v3.14\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          }
+
+      - name: Build installer
+        run: |
+          jpackage --type exe --name ExamScheduler --app-version 1.0 --input input --main-jar exam-scheduler.jar `
+            --main-class com.team2.examscheduler.Main `
+            --module-path "$env:FXJMODS;$env:JAVA_HOME\jmods" --add-modules javafx.controls,javafx.web `
+            --win-menu --win-shortcut --win-dir-chooser --dest installer
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ExamScheduler-installer
+          path: exam-scheduler/installer/*.exe
+
+      - name: Attach to release (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" installer/*.exe --title "${{ github.ref_name }}" --notes "Windows installer (Java and JavaFX are bundled)." 
