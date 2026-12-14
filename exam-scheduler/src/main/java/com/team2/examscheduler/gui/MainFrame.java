@@ -45,7 +45,7 @@ public final class MainFrame extends Application {
     private final FilteredList<String> viewKeyFiltered = new FilteredList<>(viewKeySource, k -> true);
     /** True while refreshViewKeys() changes the item box, so that this change is not taken as typing. */
     private boolean updatingViewKeys;
-    /** Buttons that change the data (collected for later use). */
+    /** Generate, the import menu items and every control that changes the data: disabled while generating. */
     private final List<Button> dataButtons = new ArrayList<>();
     private final List<MenuItem> importItems = new ArrayList<>();
     /** Classrooms and Courses tabs (editing the data). */
@@ -153,6 +153,7 @@ public final class MainFrame extends Application {
         goal.getSelectionModel().selectFirst();
         Button gen = new Button("Generate");
         gen.setOnAction(e -> generate());
+        dataButtons.add(gen);
         HBox top = new HBox(8, new Label("Days:"), days, new Label("Slots per day:"), slots, new Label("Goal:"), goal, gen);
         top.setPadding(new Insets(8));
         status.setEditable(false);
@@ -171,6 +172,7 @@ public final class MainFrame extends Application {
         ExamPeriod period = new ExamPeriod(days.getValue(), slots.getValue());
         ExamScheduler.Goal g = goal.getValue();
         status.setText("Generating...");
+        setGenerating(true);
         Task<ExamScheduler.Result> task = new Task<ExamScheduler.Result>() {
             @Override protected ExamScheduler.Result call() {
                 return new ExamScheduler().generate(courses, rooms, period, g, 20_000);
@@ -185,12 +187,25 @@ public final class MainFrame extends Application {
             } else {
                 status.setText(r.getMessage());
             }
+            setGenerating(false);
             refreshViewKeys();
         });
-        task.setOnFailed(e -> status.setText("Generation failed: " + task.getException().getMessage()));
+        task.setOnFailed(e -> {
+            setGenerating(false);
+            status.setText("Generation failed: " + task.getException().getMessage());
+        });
         Thread t = new Thread(task, "scheduler");
         t.setDaemon(true);
         t.start();
+    }
+
+    /** While the search runs, Generate and the data-changing controls are disabled (Section 4.2). */
+    private void setGenerating(boolean on) {
+        for (Button b : dataButtons) b.setDisable(on);
+        for (MenuItem i : importItems) i.setDisable(on);
+        days.setDisable(on);
+        slots.setDisable(on);
+        goal.setDisable(on);
     }
 
     // ---------- views ----------
