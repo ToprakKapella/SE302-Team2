@@ -10,6 +10,8 @@ import com.team2.examscheduler.views.ScheduleViews;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.scene.Scene;
@@ -31,9 +33,6 @@ public final class MainFrame extends Application {
     private Schedule schedule;
     private Stage stage;
 
-    private final TableView<String[]> roomTable = table("Classroom", "Capacity");
-    private final TableView<String[]> courseTable = table("Course", "Students");
-    private final ListView<String> studentList = new ListView<>();
     private final Spinner<Integer> days = new Spinner<>(1, 60, 10);
     private final Spinner<Integer> slots = new Spinner<>(1, 20, 4);
     private final ComboBox<ExamScheduler.Goal> goal = new ComboBox<>(FXCollections.observableArrayList(ExamScheduler.Goal.values()));
@@ -41,6 +40,16 @@ public final class MainFrame extends Application {
     private final ComboBox<String> viewKind = new ComboBox<>(FXCollections.observableArrayList(
             "By classroom", "By student", "By course", "By day"));
     private final ComboBox<String> viewKey = new ComboBox<>();
+    /** All items of the item box; the box shows them through a filter (the student view filters while typing). */
+    private final ObservableList<String> viewKeySource = FXCollections.observableArrayList();
+    private final FilteredList<String> viewKeyFiltered = new FilteredList<>(viewKeySource, k -> true);
+    /** True while refreshViewKeys() changes the item box, so that this change is not taken as typing. */
+    private boolean updatingViewKeys;
+    /** Buttons that change the data (collected for later use). */
+    private final List<Button> dataButtons = new ArrayList<>();
+    private final List<MenuItem> importItems = new ArrayList<>();
+    /** Classrooms and Courses tabs (editing the data). */
+    private final DataPanels dataPanels = new DataPanels(store, this::changed, dataButtons);
     private final TableView<String[]> viewTable = new TableView<>();
 
     /** Opens the window (called by Main when no command-line arguments are given). */
@@ -50,7 +59,7 @@ public final class MainFrame extends Application {
     public void start(Stage primary) {
         stage = primary;
         TabPane tabs = new TabPane(
-                tab("Classrooms", roomsPanel()), tab("Courses", coursesPanel()),
+                tab("Classrooms", dataPanels.roomsPanel()), tab("Courses", dataPanels.coursesPanel()),
                 tab("Schedule", schedulePanel()), tab("Views", viewsPanel()));
         tabs.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> refreshViewKeys());
         BorderPane root = new BorderPane(tabs);
@@ -61,13 +70,6 @@ public final class MainFrame extends Application {
     }
 
     private static Tab tab(String title, javafx.scene.Node n) { Tab t = new Tab(title, n); t.setClosable(false); return t; }
-
-    private static TableView<String[]> table(String... cols) {
-        TableView<String[]> t = new TableView<>();
-        setColumns(t, cols);
-        t.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
-        return t;
-    }
 
     private static void setColumns(TableView<String[]> t, String... cols) {
         t.getColumns().clear();
@@ -83,10 +85,11 @@ public final class MainFrame extends Application {
     // ---------- menu ----------
     private MenuBar menu() {
         Menu file = new Menu("File");
-        file.getItems().addAll(item("Import classrooms...", () -> importFile(0)),
-                item("Import registrations...", () -> importFile(1)),
-                item("Import student list...", () -> importFile(2)),
-                new SeparatorMenuItem(), item("Exit", Platform::exit));
+        importItems.add(item("Import classrooms...", () -> importFile(0)));
+        importItems.add(item("Import registrations...", () -> importFile(1)));
+        importItems.add(item("Import student list...", () -> importFile(2)));
+        file.getItems().addAll(importItems);
+        file.getItems().addAll(new SeparatorMenuItem(), item("Exit", Platform::exit));
         Menu help = new Menu("Help");
         help.getItems().add(item("Help contents", this::showHelp));
         return new MenuBar(file, help);
@@ -122,11 +125,18 @@ public final class MainFrame extends Application {
             schedule = null;
             refreshTables();
             String msg = "Imported " + f.getName() + ".";
+            String warning = null;
             if (kind != 0 && store.hasStudentList() && !store.getCourses().isEmpty()) {
                 List<String> unknown = store.unknownStudents();
-                if (!unknown.isEmpty()) msg += " Warning: " + unknown.size() + " registered student(s) are not in the student list, e.g. " + unknown.get(0) + ".";
+                if (!unknown.isEmpty()) {
+                    warning = "Warning: " + unknown.size() + " registered student(s) are not in the student list, e.g. "
+                            + unknown.get(0) + ".";
+                    msg += " " + warning;
+                }
             }
             status.setText(msg);
+            // the user may be on any tab, so the warning is also shown in an information dialog (Section 3.1)
+            if (warning != null) new Alert(Alert.AlertType.INFORMATION, msg).showAndWait();
         } catch (ImportException ex) {
             error("Import failed (nothing was changed):\n" + ex.getMessage());
         } catch (RuntimeException ex) {
@@ -135,87 +145,6 @@ public final class MainFrame extends Application {
     }
 
     private void error(String m) { new Alert(Alert.AlertType.ERROR, m).showAndWait(); }
-
-    // ---------- classrooms ----------
-    private BorderPane roomsPanel() {
-        Button add = new Button("Add"), edit = new Button("Edit"), rem = new Button("Remove");
-        add.setOnAction(e -> ask("Add classroom", new String[]{"Name:", "Capacity:"}, new String[]{"", ""}, v -> {
-            store.addClassroom(new Classroom(v[0].trim(), Integer.parseInt(v[1].trim())));
-            changed();
-        }));
-        edit.setOnAction(e -> {
-            String[] r = roomTable.getSelectionModel().getSelectedItem();
-            if (r == null) { error("Select a classroom first."); return; }
-            ask("Edit classroom", new String[]{"Name:", "Capacity:"}, new String[]{r[0], r[1]}, v -> {
-                store.renameClassroom(r[0], v[0].trim(), Integer.parseInt(v[1].trim()));
-                changed();
-            });
-        });
-        rem.setOnAction(e -> {
-            String[] r = roomTable.getSelectionModel().getSelectedItem();
-            if (r == null) { error("Select a classroom first."); return; }
-            store.removeClassroom(r[0]);
-            changed();
-        });
-        return panel(roomTable, new HBox(8, add, edit, rem));
-    }
-
-    // ---------- courses ----------
-    private BorderPane coursesPanel() {
-        courseTable.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> refreshStudents());
-        Button add = new Button("Add"), ren = new Button("Rename"), rem = new Button("Remove");
-        add.setOnAction(e -> ask("Add course", new String[]{"Code:"}, new String[]{""}, v -> {
-            store.addCourse(new Course(v[0].trim()));
-            changed();
-        }));
-        ren.setOnAction(e -> {
-            String code = selectedCourse();
-            if (code == null) return;
-            ask("Rename course", new String[]{"Code:"}, new String[]{code}, v -> { store.renameCourse(code, v[0].trim()); changed(); });
-        });
-        rem.setOnAction(e -> {
-            String code = selectedCourse();
-            if (code == null) return;
-            store.removeCourse(code);
-            changed();
-        });
-        Button addS = new Button("Add student"), remS = new Button("Remove student");
-        addS.setOnAction(e -> {
-            String code = selectedCourse();
-            if (code == null) return;
-            ask("Add student", new String[]{"Student ID:"}, new String[]{""}, v -> {
-                String id = v[0].trim();
-                if (id.isEmpty()) throw new IllegalArgumentException("Student ID cannot be empty.");
-                if (!store.getCourse(code).addStudent(id)) throw new IllegalArgumentException("Student already registered.");
-                changed();
-            });
-        });
-        remS.setOnAction(e -> {
-            String code = selectedCourse();
-            String s = studentList.getSelectionModel().getSelectedItem();
-            if (code == null || s == null) { error("Select a course and a student."); return; }
-            store.getCourse(code).removeStudent(s);
-            changed();
-        });
-        BorderPane left = panel(courseTable, new HBox(8, add, ren, rem));
-        BorderPane right = panel(studentList, new HBox(8, addS, remS));
-        right.setTop(new Label("Students of the selected course"));
-        SplitPane sp = new SplitPane(left, right);
-        return new BorderPane(sp);
-    }
-
-    private String selectedCourse() {
-        String[] r = courseTable.getSelectionModel().getSelectedItem();
-        if (r == null) { error("Select a course first."); return null; }
-        return r[0];
-    }
-
-    private static BorderPane panel(javafx.scene.Node center, HBox buttons) {
-        BorderPane p = new BorderPane(center);
-        buttons.setPadding(new Insets(8));
-        p.setBottom(buttons);
-        return p;
-    }
 
     // ---------- schedule ----------
     private BorderPane schedulePanel() {
@@ -268,9 +197,35 @@ public final class MainFrame extends Application {
     private BorderPane viewsPanel() {
         viewKind.getSelectionModel().selectFirst();
         viewKind.setOnAction(e -> refreshViewKeys());
+        viewKey.setItems(viewKeyFiltered);
+        viewKey.setPrefWidth(180);
         viewKey.setOnAction(e -> refreshView());
+        // student view: typing filters the list to the IDs that contain the typed text (Section 3.4)
+        viewKey.getEditor().textProperty().addListener((o, oldText, text) -> {
+            if (updatingViewKeys || !viewKey.isEditable() || text == null) return;
+            Platform.runLater(() -> {
+                if (updatingViewKeys || !text.equals(viewKey.getEditor().getText())) return;   // already changed again
+                if (text.equals(viewKey.getSelectionModel().getSelectedItem())) return;       // an entry was chosen
+                String t = text.trim();
+                TextField editor = viewKey.getEditor();
+                int caret = editor.getCaretPosition();
+                updatingViewKeys = true;   // filtering may drop the selected entry; keep what the user typed
+                try {
+                    viewKeyFiltered.setPredicate(k -> t.isEmpty() || k.contains(t));
+                    if (!text.equals(editor.getText())) {
+                        editor.setText(text);
+                        editor.positionCaret(Math.min(caret, text.length()));
+                    }
+                } finally {
+                    updatingViewKeys = false;
+                }
+                if (viewKey.isFocused() && !viewKeyFiltered.isEmpty()) viewKey.show();
+            });
+        });
         viewTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
-        HBox top = new HBox(8, viewKind, viewKey);
+        Label viewLabel = new Label("View"), itemLabel = new Label("Item");
+        HBox top = new HBox(8, viewLabel, viewKind, itemLabel, viewKey);
+        top.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         top.setPadding(new Insets(8));
         BorderPane p = new BorderPane(viewTable);
         p.setTop(top);
@@ -278,18 +233,36 @@ public final class MainFrame extends Application {
     }
 
     private void refreshViewKeys() {
-        viewKey.getItems().clear();
+        updatingViewKeys = true;
+        try {
+            fillViewKeys();
+        } finally {
+            updatingViewKeys = false;
+        }
+        refreshView();
+    }
+
+    /** Fills the item box for the chosen view type and selects its first item (Section 3.4). */
+    private void fillViewKeys() {
+        int kind = viewKind.getSelectionModel().getSelectedIndex();
+        viewKey.setEditable(kind == 1);          // only the student box is editable
+        viewKey.setDisable(kind == 2);           // the course view has no item
+        viewKeyFiltered.setPredicate(k -> true);
+        List<String> keys = new ArrayList<>();
+        viewTable.setPlaceholder(null);
         if (schedule == null) {
+            viewKeySource.clear();
+            viewKey.setValue(null);
             setColumns(viewTable, "No schedule generated yet");
             viewTable.getItems().clear();
             return;
         }
-        int kind = viewKind.getSelectionModel().getSelectedIndex();
-        if (kind == 0) for (Classroom c : store.getClassrooms()) viewKey.getItems().add(c.getName());
-        else if (kind == 1) viewKey.getItems().addAll(new TreeSet<>(store.registeredStudents()));
-        else if (kind == 3) for (int d = 1; d <= schedule.getPeriod().getDays(); d++) viewKey.getItems().add("Day " + d);
-        if (!viewKey.getItems().isEmpty()) viewKey.getSelectionModel().selectFirst();
-        refreshView();
+        if (kind == 0) for (Classroom c : store.getClassrooms()) keys.add(c.getName());
+        else if (kind == 1) keys.addAll(new TreeSet<>(store.registeredStudents()));
+        else if (kind == 3) for (int d = 1; d <= schedule.getPeriod().getDays(); d++) keys.add("Day " + d);
+        viewKeySource.setAll(keys);
+        if (keys.isEmpty()) viewKey.setValue(null);
+        else viewKey.getSelectionModel().selectFirst();
     }
 
     private void refreshView() {
@@ -298,9 +271,18 @@ public final class MainFrame extends Application {
         String key = viewKey.getValue();
         String[] cols; List<String[]> rows = new ArrayList<>();
         if (kind == 0) { cols = ScheduleViews.CLASSROOM_COLUMNS; if (key != null) rows = ScheduleViews.forClassroom(schedule, key); }
-        else if (kind == 1) { cols = ScheduleViews.STUDENT_COLUMNS; if (key != null) rows = ScheduleViews.forStudent(schedule, store.getCourses(), key); }
+        else if (kind == 1) {
+            cols = ScheduleViews.STUDENT_COLUMNS;
+            if (key != null) key = key.trim();
+            if (key != null && !key.isEmpty()) {
+                rows = ScheduleViews.forStudent(schedule, store.getCourses(), key);
+                // a typed ID that is not registered to any course gives an empty table with this text (Section 3.4)
+                viewTable.setPlaceholder(rows.isEmpty()
+                        ? new Label("Student " + key + " is not registered to any course.") : null);
+            }
+        }
         else if (kind == 2) { cols = ScheduleViews.COURSE_COLUMNS; rows = ScheduleViews.forCourses(schedule); }
-        else { cols = ScheduleViews.DAY_COLUMNS; if (key != null) rows = ScheduleViews.forDay(schedule, Integer.parseInt(key.substring(4))); }
+        else { cols = ScheduleViews.DAY_COLUMNS; if (key != null && key.matches("Day \\d+")) rows = ScheduleViews.forDay(schedule, Integer.parseInt(key.substring(4))); }
         setColumns(viewTable, cols);
         viewTable.setItems(FXCollections.observableArrayList(rows));
     }
@@ -309,41 +291,8 @@ public final class MainFrame extends Application {
     private void changed() { schedule = null; refreshTables(); status.setText("Data changed - generate the schedule again."); }
 
     private void refreshTables() {
-        roomTable.getItems().clear();
-        for (Classroom c : store.getClassrooms()) roomTable.getItems().add(new String[]{c.getName(), String.valueOf(c.getCapacity())});
-        courseTable.getItems().clear();
-        for (Course c : store.getCourses()) courseTable.getItems().add(new String[]{c.getCode(), String.valueOf(c.size())});
-        refreshStudents();
+        dataPanels.refresh();
         refreshViewKeys();
     }
 
-    private void refreshStudents() {
-        studentList.getItems().clear();
-        String[] r = courseTable.getSelectionModel().getSelectedItem();
-        if (r == null) return;
-        Course c = store.getCourse(r[0]);
-        if (c != null) studentList.getItems().addAll(new TreeSet<>(c.getStudents()));
-    }
-
-    /** Shows a small form dialog; the action runs on OK and its errors are shown to the user. */
-    private void ask(String title, String[] labels, String[] initial, java.util.function.Consumer<String[]> action) {
-        Dialog<ButtonType> d = new Dialog<>();
-        d.setTitle(title);
-        GridPane g = new GridPane();
-        g.setHgap(8); g.setVgap(8); g.setPadding(new Insets(12));
-        TextField[] fields = new TextField[labels.length];
-        for (int i = 0; i < labels.length; i++) {
-            fields[i] = new TextField(initial[i]);
-            g.addRow(i, new Label(labels[i]), fields[i]);
-        }
-        d.getDialogPane().setContent(g);
-        d.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        Optional<ButtonType> res = d.showAndWait();
-        if (!res.isPresent() || res.get() != ButtonType.OK) return;
-        String[] v = new String[labels.length];
-        for (int i = 0; i < v.length; i++) v[i] = fields[i].getText();
-        try { action.accept(v); }
-        catch (NumberFormatException ex) { error("Please enter a whole number for the capacity."); }
-        catch (RuntimeException ex) { error(ex.getMessage()); }
-    }
 }
