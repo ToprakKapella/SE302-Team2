@@ -76,6 +76,7 @@ public final class ExamScheduler {
         if (g == Goal.FEWEST_DAYS) {
             for (int d = 1; d <= period.getDays(); d++) {
                 ExamPeriod trial = new ExamPeriod(d, period.getSlotsPerDay());
+                if (quickInfeasibility(courses, trial) != null) continue;
                 Search s = new Search(courses, rooms, trial, Goal.NONE, deadline);
                 Outcome o = s.run();
                 if (o == Outcome.FOUND) {
@@ -85,6 +86,11 @@ public final class ExamScheduler {
                 if (o == Outcome.TIMEOUT) return timeout(period);
             }
             return noSolution(period);
+        }
+        String quick = quickInfeasibility(courses, period);
+        if (quick != null) {
+            return new Result(false, null, "No valid schedule exists for " + period + ": " + quick
+                    + " The mandatory constraints cannot be relaxed; increase the number of days (or slots) and try again.");
         }
         Search s = new Search(courses, rooms, period, g, deadline);
         Outcome o = s.run();
@@ -103,6 +109,63 @@ public final class ExamScheduler {
     private static Result timeout(ExamPeriod p) {
         return new Result(false, null, "No valid schedule was found for " + p + " within the time limit. Increase the "
                 + "number of days (or slots) and try again.");
+    }
+
+    /**
+     * Quick necessary conditions. Returns a message that explains why no valid schedule can exist, or null when
+     * the conditions do not rule it out (a schedule may still not exist).
+     * (1) A student with m exams needs at least ceil(m/2) days (at most two exams per day).
+     * (2) Courses that pairwise share students (a clique) need different slots, and on one day no two of them may
+     *     be in consecutive slots, so one day holds at most ceil(slots/2) of them.
+     */
+    static String quickInfeasibility(List<Course> courses, ExamPeriod period) {
+        // TreeMap: students in alphabetical order, so on a tie the alphabetically smallest ID is named (Section 3.3)
+        Map<String, Integer> perStudent = new java.util.TreeMap<>();
+        for (Course c : courses) for (String s : c.getStudents()) perStudent.merge(s, 1, Integer::sum);
+        int most = 0;
+        String who = null;
+        for (Map.Entry<String, Integer> e : perStudent.entrySet()) {
+            if (e.getValue() > most) { most = e.getValue(); who = e.getKey(); }
+        }
+        int neededDays = (most + 1) / 2;
+        if (neededDays > period.getDays()) {
+            return "student " + who + " has " + most + " exams and at most two exams fit on a day, so at least "
+                    + neededDays + " days are needed.";
+        }
+        int n = courses.size();
+        boolean[][] conflict = new boolean[n][n];
+        int[] degree = new int[n];
+        for (int i = 0; i < n; i++) {
+            for (int j = i + 1; j < n; j++) {
+                boolean shared = false;
+                for (String s : courses.get(i).getStudents()) {
+                    if (courses.get(j).getStudents().contains(s)) { shared = true; break; }
+                }
+                if (shared) { conflict[i][j] = true; conflict[j][i] = true; degree[i]++; degree[j]++; }
+            }
+        }
+        int best = 0;
+        for (int seed = 0; seed < n; seed++) {
+            List<Integer> clique = new ArrayList<>();
+            clique.add(seed);
+            List<Integer> candidates = new ArrayList<>();
+            for (int j = 0; j < n; j++) if (conflict[seed][j]) candidates.add(j);
+            candidates.sort((a, b) -> degree[b] - degree[a]);
+            for (int c : candidates) {
+                boolean all = true;
+                for (int m : clique) if (!conflict[c][m]) { all = false; break; }
+                if (all) clique.add(c);
+            }
+            best = Math.max(best, clique.size());
+        }
+        int perDay = (period.getSlotsPerDay() + 1) / 2;
+        if (best > period.getDays() * perDay) {
+            int minDays = (best + perDay - 1) / perDay;
+            return best + " of the courses share students pairwise, so they need different slots, and with "
+                    + period.getSlotsPerDay() + " slots per day at most " + perDay + " of them fit on one day "
+                    + "(no two in consecutive slots); at least " + minDays + " days are needed.";
+        }
+        return null;
     }
 
     /** One backtracking search over a fixed exam period. */
