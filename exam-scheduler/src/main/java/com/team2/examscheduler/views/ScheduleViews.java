@@ -14,6 +14,8 @@ public final class ScheduleViews {
 
     public static final String[] CLASSROOM_COLUMNS = {"Day", "Slot", "Course"};
     public static final String[] STUDENT_COLUMNS = {"Day", "Slot", "Course", "Classroom"};
+    public static final String[] COURSE_COLUMNS = {"Course", "Day", "Slot", "Classroom"};
+    public static final String[] DAY_COLUMNS = {"Slot", "Course", "Classroom"};
 
     private static final Comparator<ExamAssignment> BY_TIME = Comparator
             .comparingInt(ExamAssignment::getDay)
@@ -46,6 +48,30 @@ public final class ScheduleViews {
         List<String[]> rows = new ArrayList<>();
         for (ExamAssignment a : list) {
             rows.add(new String[]{String.valueOf(a.getDay()), String.valueOf(a.getSlot()), a.getCourseCode(), a.getClassroom()});
+        }
+        return rows;
+    }
+
+    /** FR12: the day, slot and classroom of the exam of every course. */
+    public static List<String[]> forCourses(Schedule schedule) {
+        List<ExamAssignment> list = new ArrayList<>(schedule.getAssignments());
+        list.sort(Comparator.comparing(ExamAssignment::getCourseCode));
+        List<String[]> rows = new ArrayList<>();
+        for (ExamAssignment a : list) {
+            rows.add(new String[]{a.getCourseCode(), String.valueOf(a.getDay()), String.valueOf(a.getSlot()), a.getClassroom()});
+        }
+        return rows;
+    }
+
+    /** FR13: the exams of one day, slot by slot. */
+    public static List<String[]> forDay(Schedule schedule, int day) {
+        List<ExamAssignment> list = new ArrayList<>(schedule.getAssignments());
+        list.sort(BY_TIME);
+        List<String[]> rows = new ArrayList<>();
+        for (ExamAssignment a : list) {
+            if (a.getDay() == day) {
+                rows.add(new String[]{String.valueOf(a.getSlot()), a.getCourseCode(), a.getClassroom()});
+            }
         }
         return rows;
     }
