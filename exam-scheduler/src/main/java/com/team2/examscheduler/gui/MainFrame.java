@@ -183,16 +183,19 @@ public final class MainFrame extends Application {
             if (r.isSuccess()) {
                 List<String> v = ConstraintChecker.check(r.getSchedule(), courses, rooms);
                 if (v.isEmpty()) { schedule = r.getSchedule(); status.setText(r.getMessage() + " Open the Views tab to see it."); }
-                else status.setText("Internal error, schedule rejected: " + v.get(0));
+                else { schedule = null; status.setText("Internal error, schedule rejected: " + v.get(0)); }
             } else {
+                schedule = null; // no valid schedule: back to DataReady, the old schedule is not shown any more (Section 3)
                 status.setText(r.getMessage());
             }
             setGenerating(false);
             refreshViewKeys();
         });
         task.setOnFailed(e -> {
+            schedule = null;
             setGenerating(false);
             status.setText("Generation failed: " + task.getException().getMessage());
+            refreshViewKeys();
         });
         Thread t = new Thread(task, "scheduler");
         t.setDaemon(true);
