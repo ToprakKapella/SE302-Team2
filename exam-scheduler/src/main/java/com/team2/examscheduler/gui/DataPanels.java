@@ -95,7 +95,12 @@ final class DataPanels {
         ren.setOnAction(e -> {
             String code = selectedCourse();
             if (code == null) return;
-            ask("Rename course", new String[]{"Code:"}, new String[]{code}, v -> { store.renameCourse(code, v[0].trim()); onChange.run(); });
+            ask("Rename course", new String[]{"Code:"}, new String[]{code}, v -> {
+                String newCode = v[0].trim();
+                store.renameCourse(code, newCode);
+                reselect = newCode;
+                onChange.run();
+            });
         });
         rem.setOnAction(e -> {
             String code = selectedCourse();
@@ -142,12 +147,23 @@ final class DataPanels {
         return p;
     }
 
-    /** Fills the two tables and the student list again from the DataStore. */
+    /** Course code to select after the next refresh (set by Rename, because the old code no longer exists). */
+    private String reselect;
+
+    /** Fills the two tables and the student list again from the DataStore; the selected course stays selected. */
     void refresh() {
+        String[] sel = courseTable.getSelectionModel().getSelectedItem();
+        String keep = reselect != null ? reselect : (sel == null ? null : sel[0]);
+        reselect = null;
         roomTable.getItems().clear();
         for (Classroom c : store.getClassrooms()) roomTable.getItems().add(new String[]{c.getName(), String.valueOf(c.getCapacity())});
         courseTable.getItems().clear();
         for (Course c : store.getCourses()) courseTable.getItems().add(new String[]{c.getCode(), String.valueOf(c.size())});
+        if (keep != null) {
+            for (String[] r : courseTable.getItems()) {
+                if (r[0].equals(keep)) { courseTable.getSelectionModel().select(r); break; }
+            }
+        }
         refreshStudents();
     }
 
