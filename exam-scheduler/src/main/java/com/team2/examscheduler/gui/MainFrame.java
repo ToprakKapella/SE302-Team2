@@ -108,11 +108,30 @@ public final class MainFrame extends Application {
             html = "<html>Help file could not be read.</html>";
         }
         WebView w = new WebView();
-        w.getEngine().loadContent(html.replace("\r", "")); // the jar built on Windows has CR LF line ends; CR showed as a box
+        w.getEngine().loadContent(helpText(html));
         Stage s = new Stage();
         s.setTitle("Help");
         s.setScene(new Scene(w, 600, 420));
         s.show();
+    }
+
+    /**
+     * Prepares help.html for the WebView: removes CR (the jar built on Windows has CR LF line ends) and turns the line
+     * ends outside {@code <pre>} into spaces, because the WebView on Windows showed a box at line ends inside a paragraph.
+     */
+    static String helpText(String html) {
+        String s = html.replace("\r", "");
+        StringBuilder out = new StringBuilder(s.length());
+        int i = 0;
+        while (i < s.length()) {
+            int start = s.indexOf("<pre>", i);
+            if (start < 0) { out.append(s.substring(i).replace('\n', ' ')); break; }
+            int end = s.indexOf("</pre>", start);
+            end = end < 0 ? s.length() : end + "</pre>".length();
+            out.append(s.substring(i, start).replace('\n', ' ')).append(s, start, end);
+            i = end;
+        }
+        return out.toString();
     }
 
     // ---------- import ----------
