@@ -20,5 +20,11 @@ and `TestRunner` (constraints, algorithm, data store) on `sampleData/`.
 GitHub Actions > "Windows installer" > Run workflow builds a Windows installer (.exe) with Java and JavaFX bundled.
 Pushing a tag such as `v1.0` attaches the installer to the GitHub Release of that tag.
 
+If Windows does not start ExamScheduler.exe (it closes at once, or the command line says it "was blocked by your
+organization's Device Guard policy"), Windows is blocking the start program because it is not code-signed
+(Smart App Control or an App Control policy). The program itself is fine: open the installation folder
+(default `C:\Program Files\ExamScheduler`), then the folder `app`, and double-click `ExamScheduler.bat`. It starts the
+same program with the Java runtime installed with it (`runtime\bin\javaw.exe`, signed by the Eclipse Foundation).
+
 The sample data needs at least 10 days x 4 slots or 7 days x 5 slots; for 5 x 4 there is no schedule and the
 program explains why.
