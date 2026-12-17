@@ -1,16 +1,29 @@
-# Installer test on a computer without development tools (TPS 18)
+# Installer test (TPS 18)
 
-Tester: Toprak Ege Güldoğan · Date: <dd.mm.yyyy> · Installer: ExamScheduler-1.0.exe from workflow run <link>
+Tester: Toprak Ege Güldoğan; the test run was performed by Claude (AI assistant) on this PC · Date: 18.12.2026 · Installer: ExamScheduler-1.0.exe from Release v1.0
+(https://github.com/ToprakKapella/SE302-Team2/releases/tag/v1.0, built by Actions run #5, commit 103a8e9,
+sha256 8d21032effaef9e56e72eaec869df336fbf6f54f2163dcda7b1849335ee29a1f)
 
-Test computer: <Windows version> · Java installed? <no> · JDK/IDE installed? <no>
+Test computer: Windows 11 (Toprak's own PC). Java installed? **yes** (JDK 25, Temurin) · JDK/IDE installed? **yes**
+(IntelliJ IDEA). The installed JDK was **not used**: the program was started only with the Java runtime that the
+installer puts into its own folder (`C:\Program Files\ExamScheduler\runtime`). This PC has an application control
+policy (Device Guard) that blocks unsigned programs. A test on a computer without any Java is still open.
 
 | # | Step | Expected | Result |
 |---|------|----------|--------|
-| 1 | Double-click the installer, choose the folder, finish | installs without asking for Java | |
-| 2 | Start "ExamScheduler" from the Start menu / desktop shortcut | main window opens | |
-| 3 | Import the two sample files, 10 days x 4 slots, Generate | valid schedule | |
-| 4 | Open the four views | all show rows | |
-| 5 | Help > Help contents | help opens without internet | |
-| 6 | Uninstall from Windows settings | removed | |
+| 1 | Double-click the installer, choose the folder, finish | installs without asking for Java | OK. The old version (Actions run #3) was first removed in Settings > Apps. The installer (sha256 checked, same as above) showed Welcome > Destination Folder (C:\Program Files\ExamScheduler) > Ready to install > Install > Completed. It did not ask for Java; no Windows confirmation window appeared. |
+| 2 | Start "ExamScheduler" from the Start menu / desktop shortcut | main window opens | NOT OK. Start menu > ExamScheduler: nothing opens (no window, no message); the desktop shortcut was not tried separately. The same exe of the earlier run #3 installation was reported by Windows as "blocked by your organization's Device Guard policy". |
+| 2b | If step 2 is blocked: open `C:\Program Files\ExamScheduler\app` and double-click `ExamScheduler.bat` (uses only `runtime\bin\javaw.exe` of the installation) | main window opens | OK. The window "Exam Scheduler - Team 2" opened. The running program was `C:\Program Files\ExamScheduler\runtime\bin\javaw.exe` (Java 21.0.13 of the installation, checked); the JDK 25 of this PC was not used. |
+| 3 | Import the two sample files, 10 days x 4 slots, Generate | valid schedule | OK. File > Import classrooms / Import registrations (exam-scheduler\sampleData): 10 classrooms (40 seats), 20 courses (40 students each). Days 10, Slots 4, Generate: "A valid schedule was found: 20 exams in 10 days x 4 slots. Open the Views tab to see it." |
+| 4 | Open the four views | all show rows | OK with a display problem. By classroom (Classroom_01), By student (Std_ID_001), By course and By day (Day 1) all show rows. But the columns are not shared out: the first column takes almost the whole width and the others (Course, Classroom) are only a few pixels wide, so their text is cut ("Course...", "Classro..."); in the normal (not maximized) window only the first column is visible. With Java 25 + JavaFX 17 on the same PC (user test, 17.12) the columns were even. Retest with run #6 (898d6f9): the run #6 installer (sha256 55b2928a..., same as the digest on GitHub) itself was blocked on this PC ("blocked by your organization's Device Guard policy"), so it was not installed. Instead the code of commit 898d6f9 was built locally (javac --release 17, help.html with CR LF line ends like the Windows build) and started with Java 25 + JavaFX 17.0.13 of this PC, not with the bundled JavaFX 21. Result: in all four views the columns are shared out evenly, in the normal window, in the maximized window and after restoring it. Because the problem was only seen with JavaFX 21, this does not yet prove the fix for the bundled runtime. |
+| 5 | Help > Help contents | help opens without internet | OK (internet was on; not tested offline). Help > Help contents opens the Help window after about 5 seconds with the whole text. Small display fault: at some line breaks inside a paragraph a small box character is shown (e.g. after "registration file."). Retest with run #6 (898d6f9), same local build as in step 4: the box is STILL shown at the same places, although the CR characters are now removed. A test build that also replaced the line ends (LF) with spaces showed no box, so the box most likely comes from the line breaks inside the paragraphs, not from CR; but that test build also joined the lines of the example blocks, so it is not a fix. |
+| 6 | Uninstall from Windows settings | removed | OK. Settings > Apps > Installed apps > ExamScheduler (1.0, 241 MB) > Uninstall: the app is no longer listed and the folder C:\Program Files\ExamScheduler is gone. |
 
-Problems found: <GitHub Issue numbers, or "none">
+Problems found:
+- #5 exe blocked by Device Guard on this PC; works with app\ExamScheduler.bat (steps 2 and 2b). The jpackage launcher is not code-signed (as noted in app\ExamScheduler.bat; the signature itself was not checked). Known limitation, issue stays open. In the retest the new run #6 installer itself was also blocked.
+- #3 Views tab with the bundled runtime: the columns of the view table get wrong widths (step 4). Fix 898d6f9: columns even with JavaFX 17 (local build); not yet confirmed with the bundled JavaFX 21, because the run #6 installer could not be run on this PC.
+- #4 Help window: a box character at some line breaks (step 5). Fix 898d6f9 (remove CR): NOT fixed, the box is still shown; most likely it comes from the line breaks (LF) inside paragraphs.
+- #3/#4 retest with a832b63 + JavaFX 21.0.5 SDK (installer blocked on this PC): the main branch at commit a832b63 was built on this PC with its Java 25 (javac --release 17; help.html converted to CR LF line ends like the Windows build) and started with the JavaFX 21.0.5 Windows SDK from Gluon (the same version as the runtime of the installer; the download was not checked against a published checksum). Sample files imported, 10 days x 4 slots: valid schedule.
+  - #3 FIXED: in all four views (By classroom, By student, By course, By day) the columns are shared out evenly, in the normal window, in the maximized window and after restoring it.
+  - #4 FIXED: Help > Help contents shows no box characters (checked in the whole text, also in the maximized Help window), and the three example blocks (classroom file, registration file, student list) are still shown line by line.
+  - Not yet seen with the installed program itself (installer blocked on this PC, #5).
