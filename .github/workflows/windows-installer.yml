@@ -54,11 +54,13 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "$t failed" }
           }
 
+      # java.exe is kept in this image (no --strip-native-commands) only so that the next step can run the CLI with it.
       - name: Build app image with bundled runtime
         run: |
           jpackage --type app-image --name ExamScheduler --input input --main-jar exam-scheduler.jar `
             --main-class com.team2.examscheduler.Main `
             --module-path "$env:FXJMODS;$env:JAVA_HOME\jmods" --add-modules javafx.controls,javafx.web `
+            --jlink-options "--strip-debug --no-man-pages --no-header-files" `
             --dest image
 
       - name: Smoke test with the bundled runtime only
@@ -92,4 +94,11 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" installer/*.exe --title "${{ github.ref_name }}" --notes "Windows installer (Java and JavaFX are bundled)." 
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $exe = (Get-ChildItem installer -Filter *.exe).FullName
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title $tag --notes "Windows installer (Java and JavaFX are bundled)."
+          }
+          gh release upload $tag $exe --clobber
