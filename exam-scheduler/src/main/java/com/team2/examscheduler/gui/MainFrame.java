@@ -78,6 +78,9 @@ public final class MainFrame extends Application {
             TableColumn<String[], String> c = new TableColumn<>(cols[i]);
             c.setCellValueFactory(d -> new javafx.beans.property.SimpleStringProperty(d.getValue()[idx]));
             c.setSortable(false);
+            // share the width evenly; set directly instead of CONSTRAINED_RESIZE_POLICY, which gives wrong widths
+            // in JavaFX 20+ when the columns are replaced (Views tab, bundled JavaFX 21)
+            c.prefWidthProperty().bind(t.widthProperty().subtract(20).divide(cols.length));
             t.getColumns().add(c);
         }
     }
@@ -105,7 +108,7 @@ public final class MainFrame extends Application {
             html = "<html>Help file could not be read.</html>";
         }
         WebView w = new WebView();
-        w.getEngine().loadContent(html);
+        w.getEngine().loadContent(html.replace("\r", "")); // the jar built on Windows has CR LF line ends; CR showed as a box
         Stage s = new Stage();
         s.setTitle("Help");
         s.setScene(new Scene(w, 600, 420));
@@ -240,7 +243,7 @@ public final class MainFrame extends Application {
                 if (viewKey.isFocused() && !viewKeyFiltered.isEmpty()) viewKey.show();
             });
         });
-        viewTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        viewTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY); // widths are set in setColumns
         Label viewLabel = new Label("View"), itemLabel = new Label("Item");
         HBox top = new HBox(8, viewLabel, viewKind, itemLabel, viewKey);
         top.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
