@@ -1,6 +1,6 @@
 # User test with the sample data (TPS 36)
 
-Tester: Claude (AI assistant) for Gökberk Erken · Date: 17.12.2026 · Version: source of commit 6a7d507 (same code as the installer of Actions run #2), built with JDK 21 + JavaFX 11 and run on Linux (virtual screen). The Windows installer itself was not used in this run; it is tested separately in docs/M3/InstallerTest.md.
+ Date: 17.12.2026 · Version: source of commit 6a7d507 (same code as the installer of Actions run #2), built with JDK 21 + JavaFX 11 and run on Linux (virtual screen). The Windows installer itself was not used in this run; it is tested separately in docs/M3/InstallerTest.md.
 
 Goal: use the program like the customer would, with only the Help window as guide (Non-functional Requirement 1),
 and record every problem as a GitHub Issue (Issues > New issue; title = short problem, body = steps, expected, seen).
