@@ -47,6 +47,7 @@ jobs:
           Copy-Item src/main/resources/help.html out/
           "Main-Class: com.team2.examscheduler.Main" | Out-File -Encoding ascii manifest.txt
           jar cfm input/exam-scheduler.jar manifest.txt -C out .
+          Copy-Item packaging/ExamScheduler.bat input/   # fallback start script, installed next to the jar
           $tests = Get-ChildItem src/test/java -Recurse -Filter *.java | ForEach-Object FullName
           javac --release 17 -cp out -d testout $tests
           foreach ($t in 'ImportTests', 'TestRunner', 'GoalTests') {
@@ -54,7 +55,8 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "$t failed" }
           }
 
-      # java.exe is kept in this image (no --strip-native-commands) only so that the next step can run the CLI with it.
+      # java.exe and javaw.exe are kept in the runtime (no --strip-native-commands): the next step runs the CLI with java.exe,
+      # and app\ExamScheduler.bat starts the program with javaw.exe if Windows blocks the unsigned ExamScheduler.exe.
       - name: Build app image with bundled runtime
         run: |
           jpackage --type app-image --name ExamScheduler --input input --main-jar exam-scheduler.jar `
@@ -70,6 +72,11 @@ jobs:
             --registrations sampleData/sampleData_AllAttendanceLists.csv --days 10 --slots 4
           if ($LASTEXITCODE -ne 0) { throw "smoke test failed" }
           & "image\ExamScheduler\runtime\bin\java.exe" --list-modules | Select-String javafx
+          foreach ($f in "image\ExamScheduler\runtime\bin\javaw.exe", "image\ExamScheduler\app\ExamScheduler.bat") {
+            if (-not (Test-Path $f)) { throw "$f is missing" }
+          }
+          Get-AuthenticodeSignature "image\ExamScheduler\ExamScheduler.exe", "image\ExamScheduler\runtime\bin\javaw.exe" |
+            Format-Table Status, Path, @{n="Signer"; e={$_.SignerCertificate.Subject}} -AutoSize -Wrap
 
       - name: Make sure WiX 3 is available (jpackage needs it for the .exe)
         run: |
@@ -83,6 +90,7 @@ jobs:
           jpackage --type exe --name ExamScheduler --app-version 1.0 --input input --main-jar exam-scheduler.jar `
             --main-class com.team2.examscheduler.Main `
             --module-path "$env:FXJMODS;$env:JAVA_HOME\jmods" --add-modules javafx.controls,javafx.web `
+            --jlink-options "--strip-debug --no-man-pages --no-header-files" `
             --win-menu --win-shortcut --win-dir-chooser --dest installer
 
       - uses: actions/upload-artifact@v4
