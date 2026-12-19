@@ -73,20 +73,7 @@ public final class ExamScheduler {
         long deadline = System.nanoTime() + timeLimitMillis * 1_000_000L;
         Goal g = goal == null ? Goal.NONE : goal;
 
-        if (g == Goal.FEWEST_DAYS) {
-            for (int d = 1; d <= period.getDays(); d++) {
-                ExamPeriod trial = new ExamPeriod(d, period.getSlotsPerDay());
-                if (quickInfeasibility(courses, trial) != null) continue;
-                Search s = new Search(courses, rooms, trial, Goal.NONE, deadline);
-                Outcome o = s.run();
-                if (o == Outcome.FOUND) {
-                    return new Result(true, s.toSchedule(), "A valid schedule was found: " + courses.size()
-                            + " exams in " + d + " day(s) of the " + period.getDays() + " available.");
-                }
-                if (o == Outcome.TIMEOUT) return timeout(period);
-            }
-            return noSolution(period);
-        }
+        if (g == Goal.FEWEST_DAYS) return fewestDays(courses, rooms, period, deadline);
         String quick = quickInfeasibility(courses, period);
         if (quick != null) {
             return new Result(false, null, "No valid schedule exists for " + period + ": " + quick
@@ -99,6 +86,49 @@ public final class ExamScheduler {
                     + period + ".");
         }
         return o == Outcome.TIMEOUT ? timeout(period) : noSolution(period);
+    }
+
+    /**
+     * FEWEST_DAYS: first any valid schedule for the whole period, so this goal never fails where "No optimization"
+     * succeeds; then the shorter periods d = 1, 2, ... below the last day of that schedule. Each trial gets an equal
+     * share of the remaining time, so one hard trial cannot use up the time of the others. If a shorter period could
+     * not be checked in its time, the message says so.
+     */
+    private Result fewestDays(List<Course> courses, List<Classroom> rooms, ExamPeriod period, long deadline) {
+        String quick = quickInfeasibility(courses, period);
+        if (quick != null) {
+            return new Result(false, null, "No valid schedule exists for " + period + ": " + quick
+                    + " The mandatory constraints cannot be relaxed; increase the number of days (or slots) and try again.");
+        }
+        Search full = new Search(courses, rooms, period, Goal.NONE, deadline);
+        Outcome o = full.run();
+        if (o != Outcome.FOUND) return o == Outcome.TIMEOUT ? timeout(period) : noSolution(period);
+        Schedule best = shorten(full.toSchedule(), period.getSlotsPerDay());
+        int bestDays = best.getPeriod().getDays();
+        boolean proven = true;
+        for (int d = 1; d < bestDays; d++) {
+            ExamPeriod trial = new ExamPeriod(d, period.getSlotsPerDay());
+            if (quickInfeasibility(courses, trial) != null) continue;
+            long now = System.nanoTime();
+            if (now >= deadline) { proven = false; break; }
+            Search s = new Search(courses, rooms, trial, Goal.NONE, now + (deadline - now) / (bestDays - d));
+            Outcome t = s.run();
+            if (t == Outcome.FOUND) { best = s.toSchedule(); bestDays = d; break; }
+            if (t == Outcome.TIMEOUT) proven = false;
+        }
+        return new Result(true, best, "A valid schedule was found: " + courses.size() + " exams in " + bestDays
+                + " day(s) of the " + period.getDays() + " available"
+                + (proven ? "." : " (fewer days could not be checked within the time limit)."));
+    }
+
+    /** The same schedule with the exam period ending on the last day that has an exam. */
+    private static Schedule shorten(Schedule s, int slots) {
+        int last = 1;
+        for (ExamAssignment a : s.getAssignments()) last = Math.max(last, a.getDay());
+        if (last == s.getPeriod().getDays()) return s;
+        Schedule cut = new Schedule(new ExamPeriod(last, slots));
+        for (ExamAssignment a : s.getAssignments()) cut.assign(a);
+        return cut;
     }
 
     private static Result noSolution(ExamPeriod p) {
