@@ -61,6 +61,27 @@ public class TestRunner {
         if (fd.isSuccess()) for (ExamAssignment a : fd.getSchedule().getAssignments()) used = Math.max(used, a.getDay());
         check("FEWEST_DAYS: valid and uses <=12 days", fd.isSuccess() && used <= 12
                 && ConstraintChecker.check(fd.getSchedule(), courses, rooms).isEmpty());
+        // FEWEST_DAYS must not fail where NONE succeeds, even if a shorter period is hard to check (issue #6):
+        // 80 courses, every student in 2 random courses, a short time limit
+        java.util.Random rnd = new java.util.Random(7);
+        List<Course> rc = new ArrayList<>();
+        for (int i = 0; i < 80; i++) rc.add(new Course(String.format("C%03d", i)));
+        for (int st = 1; st <= 400; st++) {
+            int a = rnd.nextInt(80), b = rnd.nextInt(79);
+            if (b >= a) b++;
+            rc.get(a).addStudent("S" + st);
+            rc.get(b).addStudent("S" + st);
+        }
+        rc.removeIf(c -> c.size() == 0);
+        List<Classroom> rr = new ArrayList<>();
+        for (int i = 1; i <= 20; i++) rr.add(new Classroom("R" + i, 40));
+        ExamScheduler.Result rn = sch.generate(rc, rr, new ExamPeriod(10, 4), Goal.NONE, 3000);
+        ExamScheduler.Result rf = sch.generate(rc, rr, new ExamPeriod(10, 4), Goal.FEWEST_DAYS, 3000);
+        int lastN = 0, lastF = 0;
+        if (rn.isSuccess()) for (ExamAssignment a : rn.getSchedule().getAssignments()) lastN = Math.max(lastN, a.getDay());
+        if (rf.isSuccess()) for (ExamAssignment a : rf.getSchedule().getAssignments()) lastF = Math.max(lastF, a.getDay());
+        check("FEWEST_DAYS: succeeds where NONE succeeds and uses no more days", !rn.isSuccess()
+                || (rf.isSuccess() && lastF <= lastN && ConstraintChecker.check(rf.getSchedule(), rc, rr).isEmpty()));
         ExamScheduler.Result sp = sch.generate(courses, rooms, new ExamPeriod(12, 4), Goal.SPREAD_EVENLY, 20000);
         check("SPREAD_EVENLY: valid", sp.isSuccess() && ConstraintChecker.check(sp.getSchedule(), courses, rooms).isEmpty());
 
